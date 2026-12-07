@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>ATiempoEs — Radar de Transporte Público en España (Cercanías, Metro y Bus)</title>
+  <meta name="description" content="PWA local-first todo-en-uno de movilidad urbana e interurbana en España: Cercanías, Rodalies, AVE, Metro, Bus, alertas de viajeros, salidas en vivo y modo offline sin cobertura.">
+  <meta name="theme-color" content="#1B4332">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ATiempoEs">
+
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-brand-group">
+        <a href="#mapa" class="brand-link" aria-label="ATiempoEs inicio">
+          <img src="./icons/icon.svg" alt="" class="brand-logo" width="32" height="32">
+          <div class="brand-text">
+            <h1 class="brand-title">ATiempoEs</h1>
+            <span class="brand-subtitle" id="header-region-label">España · Radar multimodal</span>
+          </div>
+        </a>
+
+        <button type="button" id="btn-city-picker" class="city-picker-btn" aria-haspopup="dialog" aria-label="Cambiar ciudad o núcleo">
+          <span class="city-pin-dot"></span>
+          <span id="current-city-name">Madrid</span>
+          <svg class="icon-chevron" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/>
+          </svg>
+        </button>
+      </div>
+
+      <nav class="desktop-nav" aria-label="Navegación principal">
+        <button type="button" class="nav-tab is-active" data-tab="map">En Vivo &amp; Mapa</button>
+        <button type="button" class="nav-tab" data-tab="favorites">Mis Paradas</button>
+        <button type="button" class="nav-tab" data-tab="alerts">Alertas <span class="nav-badge" id="nav-alerts-count">0</span></button>
+        <button type="button" class="nav-tab" data-tab="planner">Ruta &amp; Tarifas</button>
+      </nav>
+
+      <div class="header-actions">
+        <span id="network-status-pill" class="status-pill is-live" title="Estado del motor de datos">
+          <span class="status-dot"></span>
+          <span id="network-status-text">En vivo</span>
+        </span>
+
+        <button type="button" id="btn-install-pwa" class="icon-btn hidden" title="Instalar app" aria-label="Instalar aplicación">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+
+        <button type="button" id="btn-theme-toggle" class="icon-btn" title="Cambiar aspecto" aria-label="Cambiar tema claro, grafito u OLED">
+          <svg id="theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41" stroke-linecap="round"/>
+          </svg>
+        </button>
+
+        <button type="button" id="btn-pro-badge" class="pro-header-btn">
+          <span>VíaLibre PRO</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="app-workspace">
+      <!-- PESTAÑA 1: EN VIVO & MAPA -->
+      <section id="view-map" class="tab-view is-active" aria-label="Mapa en vivo y salidas">
+        <div class="radar-layout">
+          <aside class="bento-sheet" id="map-bento-sheet" data-sheet-state="half">
+            <button type="button" id="btn-sheet-toggle" class="sheet-grabber-bar" aria-label="Ajustar altura del panel">
+              <span class="sheet-grabber-pill"></span>
+            </button>
+
+            <div class="sheet-search-row">
+              <div class="search-field">
+                <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7"/>
+                  <path d="M21 21l-4.35-4.35" stroke-linecap="round"/>
+                </svg>
+                <input
+                  type="search"
+                  id="stop-search-input"
+                  class="search-input"
+                  placeholder="Buscar estación, parada o línea..."
+                  autocomplete="off"
+                >
+              </div>
+              <button type="button" id="btn-open-alarm-quick" class="btn-subtle-icon" title="Alarma de bajada" aria-label="Configurar alarma de bajada">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9m-4.27 13a2 2 0 01-3.46 0" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+            </div>
+
+            <div class="sheet-scroll-body" id="map-sheet-body"></div>
+          </aside>
+
+          <div class="radar-map-stage">
+            <div id="transit-map" class="transit-map-canvas"></div>
+
+            <div class="map-top-overlay">
+              <div class="mode-filter-bar" id="mode-filters" role="group" aria-label="Filtrar modo de transporte">
+                <button type="button" class="filter-chip is-active" data-mode="all">Todos</button>
+                <button type="button" class="filter-chip" data-mode="rail">Cercanías / Tren</button>
+                <button type="button" class="filter-chip" data-mode="metro">Metro</button>
+                <button type="button" class="filter-chip" data-mode="bus">Bus</button>
+              </div>
+
+              <div class="live-counter-pill" id="live-vehicles-pill">
+                <span class="pulse-ring"></span>
+                <span id="live-vehicles-count">0 en ruta</span>
+              </div>
+            </div>
+
+            <div id="route-overlay-banner" class="route-overlay-banner hidden">
+              <span id="route-overlay-label">Mostrando ruta multimodal en mapa</span>
+              <button type="button" id="btn-clear-route-map" class="btn-chip-close">Limpiar</button>
+            </div>
+
+            <div class="map-controls-stack">
+              <button type="button" id="btn-gps" class="map-fab" title="Centrar en mi ubicación" aria-label="Detectar mi ubicación">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3"/>
+                  <path d="M12 2v3m0 14v3M2 12h3m14 0h3" stroke-linecap="round"/>
+                  <circle cx="12" cy="12" r="7" stroke-opacity="0.45"/>
+                </svg>
+              </button>
+              <button type="button" id="btn-fit-city" class="map-fab" title="Ver toda la red" aria-label="Encuadrar toda la red">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M4 9V4h5M20 9V4h-5M4 15v5h5m11-5v5h-5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+              <button type="button" id="btn-zoom-in" class="map-fab" title="Acercar" aria-label="Acercar mapa">+</button>
+              <button type="button" id="btn-zoom-out" class="map-fab" title="Alejar" aria-label="Alejar mapa">−</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PESTAÑA 2: MIS PARADAS (PANTALLA DE 1 SEGUNDO) -->
+      <section id="view-favorites" class="tab-view" aria-label="Mis paradas favoritas">
+        <div class="page-container" id="favorites-view-content"></div>
+      </section>
+
+      <!-- PESTAÑA 3: ALERTAS & ESTADO DE LA RED -->
+      <section id="view-alerts" class="tab-view" aria-label="Alertas y reportes de viajeros">
+        <div class="page-container" id="alerts-view-content"></div>
+      </section>
+
+      <!-- PESTAÑA 4: PLANIFICADOR MULTI-TRAMO & TARIFAS -->
+      <section id="view-planner" class="tab-view" aria-label="Planificador de rutas y tarifas">
+        <div class="page-container" id="planner-view-content"></div>
+      </section>
+    </main>
+
+    <!-- NAVEGACIÓN INFERIOR MÓVIL (USO CON UNA MANO) -->
+    <nav class="bottom-nav" id="mobile-bottom-nav" aria-label="Navegación móvil">
+      <button type="button" class="bottom-nav-btn is-active" data-tab="map">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M9 18l-6 3V6l6-3 6 3 6-3v15l-6 3-6-3z" stroke-linejoin="round"/>
+          <path d="M9 3v15m6-12v15"/>
+        </svg>
+        <span>En Vivo</span>
+      </button>
+      <button type="button" class="bottom-nav-btn" data-tab="favorites">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" stroke-linejoin="round"/>
+        </svg>
+        <span>Paradas</span>
+      </button>
+      <button type="button" class="bottom-nav-btn" data-tab="alerts">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" stroke-linejoin="round"/>
+          <path d="M12 9v4m0 4h.01" stroke-linecap="round"/>
+        </svg>
+        <span>Alertas</span>
+      </button>
+      <button type="button" class="bottom-nav-btn" data-tab="planner">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="6" cy="18" r="2.5"/>
+          <circle cx="18" cy="6" r="2.5"/>
+          <path d="M6 15.5V10a4 4 0 014-4h5.5" stroke-linecap="round"/>
+        </svg>
+        <span>Ruta</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL GENÉRICO ACCESIBLE -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-dialog" id="modal-dialog">
+      <div class="modal-header">
+        <h2 id="modal-title" class="modal-title"></h2>
+        <button type="button" id="modal-close-btn" class="modal-close-btn" aria-label="Cerrar ventana">&times;</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- TOASTS -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

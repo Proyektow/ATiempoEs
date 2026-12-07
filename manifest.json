@@ -1,0 +1,70 @@
+{
+  "name": "ATiempoEs — Radar de Transporte en España",
+  "short_name": "ATiempoEs",
+  "description": "Tu radar todo-en-uno para Cercanías, Metro, Bus y AVE/Media Distancia en España con horarios offline, alertas de viajeros y aviso de bajada.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F8F9FA",
+  "theme_color": "#1B4332",
+  "lang": "es-ES",
+  "dir": "ltr",
+  "categories": ["navigation", "travel", "utilities"],
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "En Vivo & Mapa",
+      "short_name": "Mapa",
+      "description": "Radar multimodal de trenes, metro y autobuses",
+      "url": "./#mapa",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Mis Paradas",
+      "short_name": "Paradas",
+      "description": "Próximas salidas Ida/Vuelta y alarma de bajada",
+      "url": "./#paradas",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Alertas de Red",
+      "short_name": "Alertas",
+      "description": "Incidencias oficiales y avisos de viajeros en 1 toque",
+      "url": "./#alertas",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Planificador",
+      "short_name": "Ruta",
+      "description": "Rutas combinadas Cercanías + Metro + Bus y tarifas",
+      "url": "./#ruta",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}
