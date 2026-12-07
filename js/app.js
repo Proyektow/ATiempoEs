@@ -58,7 +58,19 @@ class ATiempoApp {
       fareProfile: db.getPref('fare_profile', 'abono'),
       alertFilter: 'all',
       searchQuery: '',
+      searchOpen: false,
+      recentSearches: db.getPref('recent_searches', []),
+      nominatimResults: [],
+      nominatimLoading: false,
+      userCoords: null,
+      nearbyActive: false,
       selectedStopId: null,
+      selectedLineId: null,
+      selectedLineDirection: 0,
+      expandedThermoStopId: null,
+      selectedVehicleId: null,
+      followingVehicleId: null,
+      liveVehicles: [],
       plannerOriginId: null,
       plannerDestId: null,
       activeRoute: null,
@@ -75,7 +87,11 @@ class ATiempoApp {
     this.deferredInstallPrompt = null;
     this.rafId = null;
     this.lastFrameAt = 0;
+    this.lastThermoRefreshAt = 0;
     this.countdownTimer = null;
+    this.nominatimTimer = null;
+    this.nominatimController = null;
+    this.nearbyWatchId = null;
   }
 
   async init() {
@@ -100,11 +116,11 @@ class ATiempoApp {
 
     this.map = new TransitMap('transit-map', {
       onSelectStop: (stopId) => this.selectStop(stopId),
-      onSelectVehicle: (veh) => {
-        if (veh && veh.nextStopId) {
-          this.selectStop(veh.nextStopId, false);
-          this.ui.showToast(`${veh.code} → ${veh.headsign} · Próx: ${veh.nextStopName}`);
-        }
+      onSelectLine: (lineId) => this.openLineView(lineId),
+      onSelectVehicle: (veh) => this.selectVehicle(veh),
+      onFollowStop: () => {
+        this.state.followingVehicleId = null;
+        this.ui.renderVehicleFloatingCard(this.state);
       }
     });
 
@@ -114,9 +130,10 @@ class ATiempoApp {
     this.bindGlobalEvents();
     this.ui.setActiveTab(this.state.activeTab);
     this.ui.setModeFilterButtons(this.state.modeFilter);
+    this.syncLiveVehiclesNow();
     this.renderAll();
 
-    // Sincronización inicial GTFS-RT no bloqueante
+    // Sincronización inicial GTFS-RT / OpenData no bloqueante
     this.liveFeed.syncLiveFeeds(this.state.city).then((status) => {
       this.state.feedStatus = status;
       this.ui.updateHeader(this.state);
@@ -153,6 +170,11 @@ class ATiempoApp {
     this.state.favorites = await loadCityFavorites(city);
     this.state.delaysMap = this.liveFeed.updateLiveDelaysFromReports(city, reports);
     this.state.selectedStopId = city.stops[0] ? city.stops[0].id : null;
+    this.state.selectedLineId = null;
+    this.state.selectedLineDirection = 0;
+    this.state.expandedThermoStopId = null;
+    this.state.selectedVehicleId = null;
+    this.state.followingVehicleId = null;
     this.state.plannerOriginId = city.stops[0] ? city.stops[0].id : null;
     this.state.plannerDestId = city.stops[Math.min(2, city.stops.length - 1)]?.id || city.stops[1]?.id || null;
     this.state.activeRoute = null;
@@ -165,9 +187,13 @@ class ATiempoApp {
     await this.loadCityData(cityId);
     if (this.map) {
       this.map.clearPlannedRoute();
+      this.map.clearHighlightedLine();
+      this.map.clearPlacePin();
       this.map.renderNetwork(this.state.city, this.state.modeFilter, this.state.selectedStopId, true);
     }
+    this.syncLiveVehiclesNow();
     this.ui.renderRouteOverlayBanner(null);
+    this.ui.renderVehicleFloatingCard(this.state);
     this.renderAll();
     this.liveFeed.syncLiveFeeds(this.state.city).then((status) => {
       this.state.feedStatus = status;
@@ -180,11 +206,135 @@ class ATiempoApp {
     const stop = this.state.city.stops.find((s) => s.id === stopId);
     if (!stop) return;
     this.state.selectedStopId = stop.id;
+    this.state.selectedLineId = null;
+    this.state.expandedThermoStopId = null;
     if (this.map) {
-      this.map.updateSelectedStopHighlight(this.state.city, stop.id);
+      this.map.clearHighlightedLine();
+      this.map.renderNetwork(this.state.city, this.state.modeFilter, stop.id, false);
       if (focusOnMap) this.map.focusStop(stop);
     }
     this.ui.renderMapSheet(this.state);
+  }
+
+  openLineView(lineId, direction = 0, focusOnMap = true) {
+    const line = this.state.city.lines.find((l) => l.id === lineId);
+    if (!line) return;
+    this.state.selectedLineId = line.id;
+    this.state.selectedLineDirection = direction === 1 ? 1 : 0;
+    this.state.expandedThermoStopId = null;
+    this.state.searchOpen = false;
+    this.ui.renderUniversalSearch(this.state);
+    if (this.map) {
+      this.map.highlightLine(this.state.city, line.id, this.state.selectedLineDirection, focusOnMap);
+      this.map.renderNetwork(this.state.city, this.state.modeFilter, this.state.selectedStopId, false);
+    }
+    this.ui.renderMapSheet(this.state);
+  }
+
+  closeLineView() {
+    this.state.selectedLineId = null;
+    this.state.expandedThermoStopId = null;
+    if (this.map) {
+      this.map.clearHighlightedLine();
+      this.map.renderNetwork(this.state.city, this.state.modeFilter, this.state.selectedStopId, false);
+    }
+    this.ui.renderMapSheet(this.state);
+  }
+
+  selectVehicle(veh) {
+    if (!veh) return;
+    this.state.selectedVehicleId = veh.id;
+    if (this.map) {
+      this.map.setSelectedVehicle(veh.id);
+    }
+    this.ui.renderVehicleFloatingCard(this.state);
+  }
+
+  toggleFollowVehicle() {
+    if (!this.state.selectedVehicleId) return;
+    if (this.state.followingVehicleId === this.state.selectedVehicleId) {
+      this.state.followingVehicleId = null;
+      if (this.map) this.map.stopFollowingVehicle();
+      this.ui.showToast('Seguimiento desactivado.');
+    } else {
+      this.state.followingVehicleId = this.state.selectedVehicleId;
+      if (this.map) this.map.followVehicle(this.state.selectedVehicleId);
+      this.ui.showToast('Siguiendo vehículo en tiempo real.');
+    }
+    this.ui.renderVehicleFloatingCard(this.state);
+  }
+
+  pushRecentSearch(query) {
+    const clean = String(query || '').trim();
+    if (clean.length < 2) return;
+    const filtered = this.state.recentSearches.filter((q) => q.toLowerCase() !== clean.toLowerCase());
+    this.state.recentSearches = [clean, ...filtered].slice(0, 6);
+    db.setPref('recent_searches', this.state.recentSearches);
+  }
+
+  triggerNominatimSearch(query) {
+    if (this.nominatimTimer) clearTimeout(this.nominatimTimer);
+    if (this.nominatimController) {
+      this.nominatimController.abort();
+      this.nominatimController = null;
+    }
+
+    const clean = String(query || '').trim();
+    if (clean.length < 3 || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+      this.state.nominatimResults = [];
+      this.state.nominatimLoading = false;
+      return;
+    }
+
+    this.state.nominatimLoading = true;
+    this.nominatimTimer = setTimeout(async () => {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      this.nominatimController = controller;
+      const results = await gtfs.searchNominatimSpain(clean, controller ? controller.signal : null);
+      if (controller && controller.signal.aborted) return;
+      this.state.nominatimResults = results;
+      this.state.nominatimLoading = false;
+      if (this.state.searchOpen) {
+        this.ui.renderUniversalSearch(this.state);
+      }
+    }, 280);
+  }
+
+  enableNearbyWatch() {
+    this.state.nearbyActive = true;
+    this.state.selectedLineId = null;
+    this.ui.renderUniversalSearch(this.state);
+
+    if (!navigator.geolocation) {
+      this.state.userCoords = { lat: this.state.city.center[0], lng: this.state.city.center[1] };
+      this.ui.renderMapSheet(this.state);
+      this.ui.showToast('Paradas ordenadas desde el centro (GPS no disponible).');
+      return;
+    }
+
+    if (this.nearbyWatchId !== null) {
+      this.ui.renderMapSheet(this.state);
+      return;
+    }
+
+    this.ui.showToast('Activando ubicación en vivo...');
+    this.nearbyWatchId = navigator.geolocation.watchPosition(
+      async (pos) => {
+        const { latitude, longitude } = pos.coords;
+        this.state.userCoords = { lat: latitude, lng: longitude };
+        if (this.map) this.map.setUserLocation(latitude, longitude);
+        this.ui.renderMapSheet(this.state);
+        if (this.state.searchOpen) this.ui.renderUniversalSearch(this.state);
+      },
+      () => {
+        if (!this.state.userCoords) {
+          this.state.userCoords = { lat: this.state.city.center[0], lng: this.state.city.center[1] };
+          this.ui.renderMapSheet(this.state);
+        }
+        this.ui.showToast('Sin permiso GPS: mostrando distancias desde el centro de la red.');
+      },
+      { enableHighAccuracy: true, maximumAge: 15000, timeout: 5000 }
+    );
   }
 
   applyTheme(theme) {
@@ -198,6 +348,9 @@ class ATiempoApp {
     if (this.map) {
       this.map.setTheme(theme);
       this.map.renderNetwork(this.state.city, this.state.modeFilter, this.state.selectedStopId, false);
+      if (this.state.selectedLineId) {
+        this.map.highlightLine(this.state.city, this.state.selectedLineId, this.state.selectedLineDirection, false);
+      }
     }
   }
 
@@ -226,6 +379,8 @@ class ATiempoApp {
   renderActiveViews() {
     this.ui.updateHeader(this.state);
     if (this.state.activeTab === 'map') {
+      this.ui.renderUniversalSearch(this.state);
+      this.ui.renderVehicleFloatingCard(this.state);
       this.ui.renderMapSheet(this.state);
     } else if (this.state.activeTab === 'favorites') {
       this.ui.renderFavoritesTab(this.state);
@@ -238,24 +393,38 @@ class ATiempoApp {
 
   renderAll() {
     this.ui.updateHeader(this.state);
+    this.ui.renderUniversalSearch(this.state);
+    this.ui.renderVehicleFloatingCard(this.state);
     this.ui.renderMapSheet(this.state);
     this.ui.renderFavoritesTab(this.state);
     this.ui.renderAlertsTab(this.state);
     this.ui.renderPlannerTab(this.state);
   }
 
+  syncLiveVehiclesNow() {
+    const vehicles = this.liveFeed.getVehicles(this.state.city, Date.now(), this.state.modeFilter);
+    this.state.liveVehicles = vehicles;
+    this.state.liveVehicleCount = vehicles.length;
+    if (this.map) {
+      this.map.setTargetVehicles(vehicles);
+    }
+    const counter = document.getElementById('live-vehicles-count');
+    if (counter) counter.textContent = `${vehicles.length} en ruta`;
+  }
+
   startVehicleLoop() {
     const tick = (timestamp) => {
       if (this.state.activeTab === 'map' && !document.hidden) {
-        if (timestamp - this.lastFrameAt >= 180) {
+        if (timestamp - this.lastFrameAt >= 420) {
           this.lastFrameAt = timestamp;
-          const vehicles = this.liveFeed.getVehicles(this.state.city, Date.now(), this.state.modeFilter);
-          this.state.liveVehicleCount = vehicles.length;
-          if (this.map) {
-            this.map.updateVehicles(vehicles);
+          this.syncLiveVehiclesNow();
+          if (this.state.selectedVehicleId) {
+            this.ui.renderVehicleFloatingCard(this.state);
           }
-          const counter = document.getElementById('live-vehicles-count');
-          if (counter) counter.textContent = `${vehicles.length} en ruta`;
+          if (this.state.selectedLineId && timestamp - this.lastThermoRefreshAt >= 1600) {
+            this.lastThermoRefreshAt = timestamp;
+            this.ui.renderMapSheet(this.state);
+          }
         }
       }
       this.rafId = requestAnimationFrame(tick);
@@ -356,12 +525,22 @@ class ATiempoApp {
   }
 
   bindGlobalEvents() {
-    // Navigation tabs (desktop + mobile)
-    document.addEventListener('click', (e) => {
+    // Navigation tabs & delegated UI actions
+    document.addEventListener('click', async (e) => {
       const tabBtn = e.target.closest('[data-tab]');
       if (tabBtn) {
         this.switchTab(tabBtn.dataset.tab);
         return;
+      }
+
+      // Close search dropdown when clicking outside search bar & panel
+      if (
+        this.state.searchOpen &&
+        !e.target.closest('.sheet-search-row') &&
+        !e.target.closest('#universal-search-panel')
+      ) {
+        this.state.searchOpen = false;
+        this.ui.renderUniversalSearch(this.state);
       }
 
       const modeChip = e.target.closest('#mode-filters .filter-chip');
@@ -372,7 +551,151 @@ class ATiempoApp {
         if (this.map) {
           this.map.renderNetwork(this.state.city, this.state.modeFilter, this.state.selectedStopId, false);
         }
+        this.syncLiveVehiclesNow();
         this.ui.renderMapSheet(this.state);
+        return;
+      }
+
+      // Universal Search actions
+      if (e.target.closest('#btn-clear-search')) {
+        this.state.searchQuery = '';
+        this.state.nominatimResults = [];
+        this.state.nominatimLoading = false;
+        const inputEl = document.getElementById('stop-search-input');
+        if (inputEl) {
+          inputEl.value = '';
+          inputEl.focus();
+        }
+        this.state.searchOpen = true;
+        this.ui.renderUniversalSearch(this.state);
+        return;
+      }
+
+      if (e.target.closest('#btn-nearby-stops') || e.target.closest('#btn-search-nearby-inline')) {
+        this.state.searchOpen = false;
+        this.enableNearbyWatch();
+        return;
+      }
+
+      const recentBtn = e.target.closest('[data-recent-query]');
+      if (recentBtn) {
+        const q = recentBtn.dataset.recentQuery;
+        const inputEl = document.getElementById('stop-search-input');
+        if (inputEl) inputEl.value = q;
+        this.state.searchQuery = q;
+        this.state.searchOpen = true;
+        this.triggerNominatimSearch(q);
+        this.ui.renderUniversalSearch(this.state);
+        return;
+      }
+
+      const pickSearchStop = e.target.closest('[data-pick-search-stop]');
+      if (pickSearchStop) {
+        const [cityId, stopId] = pickSearchStop.dataset.pickSearchStop.split('::');
+        this.pushRecentSearch(this.state.searchQuery || stopId);
+        this.state.searchOpen = false;
+        if (cityId && cityId !== this.state.cityId) {
+          await this.switchCity(cityId);
+        }
+        this.selectStop(stopId, true);
+        this.ui.renderUniversalSearch(this.state);
+        return;
+      }
+
+      const pickSearchLine = e.target.closest('[data-pick-search-line]');
+      if (pickSearchLine) {
+        const [cityId, lineId] = pickSearchLine.dataset.pickSearchLine.split('::');
+        this.pushRecentSearch(this.state.searchQuery || lineId);
+        this.state.searchOpen = false;
+        if (cityId && cityId !== this.state.cityId) {
+          await this.switchCity(cityId);
+        }
+        this.openLineView(lineId, 0, true);
+        return;
+      }
+
+      const pickSearchPlace = e.target.closest('[data-pick-search-place]');
+      if (pickSearchPlace) {
+        const place = (this.state.nominatimResults || []).find((p) => p.id === pickSearchPlace.dataset.pickSearchPlace);
+        if (place) {
+          this.pushRecentSearch(place.name);
+          this.state.searchOpen = false;
+          this.ui.renderUniversalSearch(this.state);
+          const nearestCity = gtfs.findNearestCity(place.lat, place.lng, SPAIN_NETWORKS);
+          if (nearestCity.cityId !== this.state.cityId) {
+            await this.switchCity(nearestCity.cityId);
+          }
+          if (this.map) {
+            this.map.setPlacePin(place);
+          }
+          const nearStops = gtfs.findNearestStops(this.state.city, place.lat, place.lng, 1);
+          if (nearStops[0]) {
+            this.state.plannerDestId = nearStops[0].id;
+            this.selectStop(nearStops[0].id, false);
+            this.ui.showToast(`${place.name} · Parada más cercana: ${nearStops[0].name} (${gtfs.formatDistanceMeters(nearStops[0].distanceMeters)})`);
+          }
+        }
+        return;
+      }
+
+      // Line thermometer & line opening
+      const openLineBtn = e.target.closest('[data-open-line]');
+      if (openLineBtn) {
+        this.openLineView(openLineBtn.dataset.openLine, 0, true);
+        return;
+      }
+
+      if (e.target.closest('#btn-close-line-view')) {
+        this.closeLineView();
+        return;
+      }
+
+      const dirBtn = e.target.closest('[data-line-direction]');
+      if (dirBtn && this.state.selectedLineId) {
+        this.openLineView(this.state.selectedLineId, Number(dirBtn.dataset.lineDirection), true);
+        return;
+      }
+
+      const thermoStopBtn = e.target.closest('[data-thermo-stop]');
+      if (thermoStopBtn) {
+        const stopId = thermoStopBtn.dataset.thermoStop;
+        this.state.expandedThermoStopId = this.state.expandedThermoStopId === stopId ? null : stopId;
+        this.state.selectedStopId = stopId;
+        const stop = this.state.city.stops.find((s) => s.id === stopId);
+        if (stop && this.map) {
+          this.map.updateSelectedStopHighlight(this.state.city, stopId);
+          this.map.focusStop(stop, 13);
+        }
+        this.ui.renderMapSheet(this.state);
+        return;
+      }
+
+      const thermoVehicleBtn = e.target.closest('[data-select-vehicle]');
+      if (thermoVehicleBtn) {
+        const veh = (this.state.liveVehicles || []).find((v) => v.id === thermoVehicleBtn.dataset.selectVehicle);
+        if (veh) {
+          this.selectVehicle(veh);
+          if (this.map) this.map.followVehicle(veh.id);
+          this.state.followingVehicleId = veh.id;
+          this.ui.renderVehicleFloatingCard(this.state);
+        }
+        return;
+      }
+
+      // Vehicle floating card actions
+      if (e.target.closest('#btn-close-vehicle-card')) {
+        this.state.selectedVehicleId = null;
+        this.state.followingVehicleId = null;
+        if (this.map) {
+          this.map.setSelectedVehicle(null);
+          this.map.stopFollowingVehicle();
+        }
+        this.ui.renderVehicleFloatingCard(this.state);
+        return;
+      }
+
+      if (e.target.closest('#btn-follow-vehicle')) {
+        this.toggleFollowVehicle();
         return;
       }
 
@@ -382,9 +705,10 @@ class ATiempoApp {
         return;
       }
 
-      const pinBtn = e.target.closest('#btn-toggle-pin-selected');
+      const pinBtn = e.target.closest('#btn-toggle-pin-selected, [data-pin-stop-id]');
       if (pinBtn) {
-        const stop = this.state.city.stops.find((s) => s.id === pinBtn.dataset.stopId);
+        const sid = pinBtn.dataset.stopId || pinBtn.dataset.pinStopId;
+        const stop = this.state.city.stops.find((s) => s.id === sid);
         if (stop) {
           toggleStopPin(this.state.city, stop).then(async (res) => {
             if (!res.ok && res.reason === 'pro_required') {
@@ -616,10 +940,18 @@ class ATiempoApp {
       this.map?.invalidateSize();
     });
 
-    // Search input
-    document.getElementById('stop-search-input')?.addEventListener('input', (e) => {
-      this.state.searchQuery = e.target.value;
-      this.ui.renderMapSheet(this.state);
+    // Universal search input (instant local fuzzy + debounced Nominatim)
+    const searchInput = document.getElementById('stop-search-input');
+    searchInput?.addEventListener('focus', () => {
+      this.state.searchOpen = true;
+      this.ui.renderUniversalSearch(this.state);
+    });
+    searchInput?.addEventListener('input', (e) => {
+      const val = e.target.value;
+      this.state.searchQuery = val;
+      this.state.searchOpen = true;
+      this.triggerNominatimSearch(val);
+      this.ui.renderUniversalSearch(this.state);
     });
 
     // Planner selects

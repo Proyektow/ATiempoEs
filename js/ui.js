@@ -13,7 +13,11 @@ import {
 import {
   getStopDepartures,
   formatEuro,
-  planMultimodalRoute
+  planMultimodalRoute,
+  searchUniversalLocal,
+  formatDistanceMeters,
+  getLineDirectionInfo,
+  haversineMeters
 } from './gtfs-engine.js';
 import {
   isPro,
@@ -89,12 +93,16 @@ export class UIManager {
     const statusText = document.getElementById('network-status-text');
     const hasPack = state.offlinePacks.some((p) => p.cityId === city.id);
     if (statusPill && statusText) {
+      statusPill.classList.remove('is-offline', 'is-gps', 'is-hybrid');
       if (state.feedStatus.mode === 'offline') {
         statusPill.classList.add('is-offline');
-        statusText.textContent = hasPack ? 'Túnel Offline' : 'Sin red';
+        statusText.textContent = hasPack ? 'Túnel Offline' : 'Offline';
+      } else if (state.feedStatus.rtConnected) {
+        statusPill.classList.add('is-gps');
+        statusText.textContent = state.feedStatus.badgeLabel || 'En vivo · GPS';
       } else {
-        statusPill.classList.remove('is-offline');
-        statusText.textContent = state.feedStatus.rtConnected ? 'GTFS-RT' : 'En vivo';
+        statusPill.classList.add('is-hybrid');
+        statusText.textContent = state.feedStatus.badgeLabel || 'En vivo · Horario + Alertas';
       }
     }
 
@@ -147,14 +155,327 @@ export class UIManager {
     label.textContent = `Ruta activa: ${route.totalMinutes} min · ${route.departureTime} → ${route.arrivalTime}`;
   }
 
+  renderUniversalSearch(state) {
+    const panel = document.getElementById('universal-search-panel');
+    const clearBtn = document.getElementById('btn-clear-search');
+    const nearbyBtn = document.getElementById('btn-nearby-stops');
+    const q = (state.searchQuery || '').trim();
+
+    if (clearBtn) clearBtn.classList.toggle('hidden', q.length === 0);
+    if (nearbyBtn) nearbyBtn.classList.toggle('is-active', Boolean(state.nearbyActive));
+    if (!panel) return;
+
+    if (!state.searchOpen && q.length === 0) {
+      panel.classList.add('hidden');
+      panel.innerHTML = '';
+      return;
+    }
+
+    panel.classList.remove('hidden');
+
+    if (q.length === 0) {
+      const recents = Array.isArray(state.recentSearches) ? state.recentSearches : [];
+      const recentsHtml = recents.length
+        ? recents
+            .map(
+              (item) =>
+                `<button type="button" class="recent-chip" data-recent-query="${escapeHtml(item)}">${escapeHtml(item)}</button>`
+            )
+            .join('')
+        : '<span style="font-size:0.78rem;color:var(--text-muted)">Prueba "Abando", "Parada 1042", "L1", "34" o una calle de España.</span>';
+
+      panel.innerHTML = `
+        <div class="search-panel-inner">
+          <div class="search-panel-head">
+            <span class="search-cat-title">Búsquedas recientes</span>
+            <button type="button" class="btn-link-quiet" id="btn-search-nearby-inline">Paradas cercanas</button>
+          </div>
+          <div class="recent-chips-row">${recentsHtml}</div>
+        </div>
+      `;
+      return;
+    }
+
+    const refCoords = state.userCoords || { lat: state.city.center[0], lng: state.city.center[1] };
+    const local = searchUniversalLocal(SPAIN_NETWORKS, state.cityId, q, refCoords);
+    const places = Array.isArray(state.nominatimResults) ? state.nominatimResults : [];
+
+    const stopsHtml = local.stops.length
+      ? local.stops
+          .map((res) => {
+            const distText = res.distanceMeters !== null ? formatDistanceMeters(res.distanceMeters) : '';
+            const chips = res.lines
+              .slice(0, 4)
+              .map(
+                (l) =>
+                  `<span class="mini-code-tag" style="background:${l.color};color:${l.textColor || '#fff'}">${escapeHtml(l.code)}</span>`
+              )
+              .join('');
+            return `
+              <button type="button" class="search-res-item" data-pick-search-stop="${escapeHtml(res.cityId)}::${escapeHtml(res.stop.id)}">
+                <div class="search-res-main">
+                  <div class="search-res-title">
+                    <span>${escapeHtml(res.stop.name)}</span>
+                    <span class="stop-code-badge tabular">#${escapeHtml(res.code)}</span>
+                  </div>
+                  <div class="search-res-sub">
+                    <span>${escapeHtml(res.cityName)}</span>
+                    ${distText ? `<span>· ${escapeHtml(distText)}</span>` : ''}
+                    <span class="search-res-chips">${chips}</span>
+                  </div>
+                </div>
+              </button>
+            `;
+          })
+          .join('')
+      : '<div class="search-empty-row">Sin paradas coincidentes</div>';
+
+    const linesHtml = local.lines.length
+      ? local.lines
+          .map((res) => {
+            return `
+              <button type="button" class="search-res-item" data-pick-search-line="${escapeHtml(res.cityId)}::${escapeHtml(res.line.id)}">
+                <span class="line-badge" style="--line-color:${res.line.color};--line-fg:${res.line.textColor || '#fff'}">${escapeHtml(res.line.code)}</span>
+                <div class="search-res-main">
+                  <div class="search-res-title">${escapeHtml(res.originName)} ↔ ${escapeHtml(res.destName)}</div>
+                  <div class="search-res-sub">${escapeHtml(res.line.operator)} · ${escapeHtml(res.cityName)} · Cada ${res.headwayMin} min</div>
+                </div>
+                <span class="search-action-pill">Trazado</span>
+              </button>
+            `;
+          })
+          .join('')
+      : '<div class="search-empty-row">Sin líneas coincidentes</div>';
+
+    const placesHtml = state.nominatimLoading
+      ? '<div class="search-empty-row">Buscando direcciones en OpenStreetMap...</div>'
+      : places.length
+        ? places
+            .map(
+              (pl) => `
+                <button type="button" class="search-res-item" data-pick-search-place="${escapeHtml(pl.id)}">
+                  <div class="search-res-main">
+                    <div class="search-res-title">${escapeHtml(pl.name)}</div>
+                    <div class="search-res-sub">${escapeHtml(pl.subtitle)}</div>
+                  </div>
+                  <span class="search-action-pill">Ir allí</span>
+                </button>
+              `
+            )
+            .join('')
+        : `<div class="search-empty-row">${q.length < 3 ? 'Escribe 3+ letras para buscar calles o lugares.' : 'Sin direcciones en España para esa consulta.'}</div>`;
+
+    panel.innerHTML = `
+      <div class="search-panel-inner">
+        <div class="search-cat-group">
+          <div class="search-cat-title">Paradas y Estaciones (${local.stops.length})</div>
+          <div class="search-cat-list">${stopsHtml}</div>
+        </div>
+        <div class="search-cat-group">
+          <div class="search-cat-title">Líneas y Rutas (${local.lines.length})</div>
+          <div class="search-cat-list">${linesHtml}</div>
+        </div>
+        <div class="search-cat-group">
+          <div class="search-cat-title">Direcciones / Puntos de Interés</div>
+          <div class="search-cat-list">${placesHtml}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  renderVehicleFloatingCard(state) {
+    const card = document.getElementById('vehicle-live-card');
+    if (!card) return;
+    if (!state.selectedVehicleId || !Array.isArray(state.liveVehicles)) {
+      card.classList.add('hidden');
+      card.innerHTML = '';
+      return;
+    }
+
+    const v = state.liveVehicles.find((item) => item.id === state.selectedVehicleId);
+    if (!v) {
+      card.classList.add('hidden');
+      card.innerHTML = '';
+      return;
+    }
+
+    const isFollowing = state.followingVehicleId === v.id;
+    const etaMin = Math.max(0, Math.round(v.etaNextStopSec / 60));
+    const etaText = etaMin === 0 ? 'Entrando en parada' : `En ${etaMin} min`;
+    const distText = formatDistanceMeters(v.distanceToNextStopMeters);
+
+    card.classList.remove('hidden');
+    card.innerHTML = `
+      <div class="veh-card-top">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0">
+          <span class="line-badge" style="--line-color:${v.color};--line-fg:${v.textColor || '#fff'}">${escapeHtml(v.code)}</span>
+          <div style="min-width:0">
+            <div class="veh-card-title">${escapeHtml(v.unitCode || v.code)} · Dir. ${escapeHtml(v.headsign)}</div>
+            <div class="veh-card-sub">Próx: <strong>${escapeHtml(v.nextStopName)}</strong> (${escapeHtml(etaText)}${distText ? ` · ${distText}` : ''})</div>
+          </div>
+        </div>
+        <button type="button" id="btn-close-vehicle-card" class="btn-icon-quiet" aria-label="Cerrar tarjeta de vehículo">&times;</button>
+      </div>
+      <div class="veh-card-bottom">
+        <div class="veh-card-metrics">
+          <span class="tabular">${v.speedKmh} km/h</span>
+          <span>·</span>
+          ${renderOccupancyBars(v.occupancy)}
+          <span>·</span>
+          <span>${v.stopped ? 'Detenido' : v.delayMinutes >= 4 ? `+${v.delayMinutes} min` : 'En hora'}</span>
+        </div>
+        <div style="display:flex;gap:6px">
+          <button type="button" class="btn-pill-action" data-open-line="${escapeHtml(v.lineId)}">Ver línea</button>
+          <button type="button" id="btn-follow-vehicle" class="btn-pill-action ${isFollowing ? 'is-primary' : ''}">
+            ${isFollowing ? 'Siguiendo' : 'Seguir este vehículo'}
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  renderLineThermometer(state) {
+    const { city, selectedLineId, selectedLineDirection, expandedThermoStopId, favorites, delaysMap, liveVehicles, offlinePacks } = state;
+    const line = city.lines.find((l) => l.id === selectedLineId);
+    if (!line) return '';
+
+    const dir = selectedLineDirection === 1 ? 1 : 0;
+    const dirInfo = getLineDirectionInfo(city, line, dir, Date.now());
+    const liveDelay = delaysMap.get(line.id);
+    const isOfflinePackReady = offlinePacks.some((p) => p.cityId === city.id);
+    const vehiclesOnLine = (liveVehicles || []).filter((v) => v.lineId === line.id && v.direction === dir);
+
+    const statusBadge =
+      liveDelay && liveDelay.stopped
+        ? '<span class="thermo-status-badge is-major">Servicio detenido</span>'
+        : liveDelay && liveDelay.delayMinutes >= 4
+          ? `<span class="thermo-status-badge is-minor">Demora +${liveDelay.delayMinutes} min</span>`
+          : '<span class="thermo-status-badge is-ok">Servicio normal</span>';
+
+    const stopsHtml = dirInfo.orderedStops
+      .map((stop, idx) => {
+        const isLast = idx === dirInfo.orderedStops.length - 1;
+        const isExpanded = expandedThermoStopId === stop.id;
+        const isPinned = favorites.some((f) => f.stopId === stop.id);
+        const otherLines = city.lines.filter((l) => l.id !== line.id && l.stops.includes(stop.id));
+
+        const transfersHtml = otherLines
+          .map(
+            (ol) =>
+              `<button type="button" class="mini-code-tag mini-code-btn" data-open-line="${escapeHtml(ol.id)}" style="background:${ol.color};color:${ol.textColor || '#fff'}" title="Ver línea ${escapeHtml(ol.code)}">${escapeHtml(ol.code)}</button>`
+          )
+          .join('');
+
+        // Vehicles currently inside segment `idx` (between stop `idx` and `idx + 1`)
+        const segVehicles = vehiclesOnLine.filter((v) => v.segmentIndex === idx);
+        const segVehiclesHtml = segVehicles
+          .map((sv) => {
+            const pct = Math.max(12, Math.min(82, Math.round(sv.segmentProgress * 100)));
+            return `
+              <button type="button" class="thermo-veh-marker" style="top:${pct}%;--line-color:${line.color}" data-select-vehicle="${escapeHtml(sv.id)}" title="${escapeHtml(sv.unitCode)} · ${sv.speedKmh} km/h">
+                <span class="thermo-veh-dot"></span>
+                <span>${escapeHtml(sv.unitCode)}</span>
+              </button>
+            `;
+          })
+          .join('');
+
+        let expandedHtml = '';
+        if (isExpanded) {
+          const stopDeps = getStopDepartures(city, stop.id, Date.now(), delaysMap, {
+            limit: 6,
+            isOffline: state.feedStatus.mode === 'offline' && isOfflinePackReady
+          });
+          const lineDeps = stopDeps.filter((d) => d.lineId === line.id && d.direction === dir);
+          const shownDeps = (lineDeps.length ? lineDeps : stopDeps).slice(0, 3);
+          const timesChips = shownDeps.length
+            ? shownDeps
+                .map(
+                  (d) =>
+                    `<span class="thermo-time-pill status-${d.status} tabular">${escapeHtml(d.etaLabel)} <small>(${escapeHtml(d.estimatedTime)})</small></span>`
+                )
+                .join('')
+            : '<span class="thermo-time-pill">Sin pasos próximos</span>';
+
+          expandedHtml = `
+            <div class="thermo-stop-detail">
+              <div class="thermo-times-row">${timesChips}</div>
+              <div class="thermo-detail-actions">
+                <button type="button" class="btn-pill-action ${isPinned ? 'is-pinned' : ''}" data-pin-stop-id="${escapeHtml(stop.id)}">
+                  ${isPinned ? '★ Fijada' : '☆ Fijar parada'}
+                </button>
+                <button type="button" class="btn-pill-action" data-select-stop="${escapeHtml(stop.id)}">
+                  Ver salidas completas
+                </button>
+              </div>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="thermo-stop-row ${isLast ? 'is-last' : ''}" style="--line-color:${line.color}">
+            <div class="thermo-rail-col">
+              <span class="thermo-node ${stop.hub ? 'is-hub' : ''} ${isExpanded ? 'is-active' : ''}"></span>
+              ${!isLast ? `<div class="thermo-rail-line">${segVehiclesHtml}</div>` : ''}
+            </div>
+            <div class="thermo-content-col">
+              <button type="button" class="thermo-stop-trigger" data-thermo-stop="${escapeHtml(stop.id)}">
+                <div>
+                  <span class="thermo-stop-name">${escapeHtml(stop.name)}</span>
+                  ${stop.code ? `<span class="stop-code-badge tabular">#${escapeHtml(stop.code)}</span>` : ''}
+                </div>
+                <span class="thermo-chevron">${isExpanded ? '▾' : '▸'}</span>
+              </button>
+              ${transfersHtml ? `<div class="thermo-transfers">Corresp.: ${transfersHtml}</div>` : ''}
+              ${expandedHtml}
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    return `
+      <article class="bento-card thermometer-card" aria-label="Ficha de línea y termómetro de paradas">
+        <div class="thermo-header">
+          <div style="display:flex;align-items:flex-start;gap:10px;min-width:0">
+            <span class="line-badge" style="--line-color:${line.color};--line-fg:${line.textColor || '#fff'}">${escapeHtml(line.code)}</span>
+            <div style="min-width:0">
+              <h2 class="station-title">${escapeHtml(line.tag)} · ${escapeHtml(line.operator)}</h2>
+              <div class="station-meta">
+                <span>Frecuencia cada ${dirInfo.headwayMin} min</span>
+                <span>·</span>
+                <span>${vehiclesOnLine.length} en sentido</span>
+                ${statusBadge}
+              </div>
+            </div>
+          </div>
+          <button type="button" id="btn-close-line-view" class="btn-icon-quiet" title="Cerrar ficha de línea" aria-label="Volver a estación">&times;</button>
+        </div>
+
+        <div class="thermo-dir-switcher" role="group" aria-label="Sentido de la línea">
+          <button type="button" class="thermo-dir-btn ${dir === 0 ? 'is-active' : ''}" data-line-direction="0">${escapeHtml(dirInfo.label0)}</button>
+          <button type="button" class="thermo-dir-btn ${dir === 1 ? 'is-active' : ''}" data-line-direction="1">${escapeHtml(dirInfo.label1)}</button>
+        </div>
+
+        <div class="thermo-timeline">
+          ${stopsHtml}
+        </div>
+      </article>
+    `;
+  }
+
   renderMapSheet(state) {
     const container = document.getElementById('map-sheet-body');
     if (!container || !state.city) return;
 
-    const { city, selectedStopId, modeFilter, searchQuery, favorites, delaysMap, offlinePacks } = state;
+    const { city, selectedStopId, selectedLineId, modeFilter, favorites, delaysMap, offlinePacks, userCoords, nearbyActive } = state;
     const isOfflinePackReady = offlinePacks.some((p) => p.cityId === city.id);
     const nowMs = Date.now();
-    const q = (searchQuery || '').trim().toLowerCase();
+
+    if (selectedLineId) {
+      container.innerHTML = this.renderLineThermometer(state);
+      return;
+    }
 
     const selectedStop = city.stops.find((s) => s.id === selectedStopId) || city.stops[0];
     const isPinned = favorites.some((f) => f.stopId === selectedStop.id);
@@ -165,15 +486,20 @@ export class UIManager {
       isOffline: state.feedStatus.mode === 'offline' && isOfflinePackReady
     });
 
-    const filteredStops = city.stops.filter((stop) => {
-      if (modeFilter !== 'all' && !stop.modes.includes(modeFilter)) return false;
-      if (!q) return true;
-      const stopLines = city.lines.filter((l) => l.stops.includes(stop.id));
-      return (
-        stop.name.toLowerCase().includes(q) ||
-        stopLines.some((l) => l.code.toLowerCase().includes(q) || l.name.toLowerCase().includes(q))
-      );
-    });
+    const refCoords = userCoords || (nearbyActive ? { lat: city.center[0], lng: city.center[1] } : null);
+
+    const stopsWithDist = city.stops
+      .filter((stop) => modeFilter === 'all' || stop.modes.includes(modeFilter))
+      .map((stop) => ({
+        stop,
+        distanceMeters: refCoords
+          ? Math.round(haversineMeters(refCoords.lat, refCoords.lng, stop.lat, stop.lng))
+          : null
+      }));
+
+    if (refCoords) {
+      stopsWithDist.sort((a, b) => a.distanceMeters - b.distanceMeters);
+    }
 
     const departuresHtml =
       departures.length === 0
@@ -188,7 +514,7 @@ export class UIManager {
                     : '· En hora';
               return `
                 <div class="dep-row status-${dep.status}">
-                  <span class="line-badge" style="--line-color:${dep.color};--line-fg:${dep.textColor}">${escapeHtml(dep.code)}</span>
+                  <button type="button" class="line-badge line-badge-btn" data-open-line="${escapeHtml(dep.lineId)}" style="--line-color:${dep.color};--line-fg:${dep.textColor}" title="Abrir termómetro de ${escapeHtml(dep.code)}">${escapeHtml(dep.code)}</button>
                   <div class="dep-main">
                     <div class="dep-headsign">Dir. ${escapeHtml(dep.headsign)}</div>
                     <div class="dep-sub">
@@ -206,9 +532,9 @@ export class UIManager {
             })
             .join('');
 
-    const stopsListHtml = filteredStops
-      .slice(0, 12)
-      .map((stop) => {
+    const stopsListHtml = stopsWithDist
+      .slice(0, 14)
+      .map(({ stop, distanceMeters }) => {
         const stopLines = city.lines.filter((l) => l.stops.includes(stop.id));
         const tags = stopLines
           .map(
@@ -216,13 +542,17 @@ export class UIManager {
               `<span class="mini-code-tag" style="background:${l.color};color:${l.textColor || '#fff'}">${escapeHtml(l.code)}</span>`
           )
           .join('');
+        const distBadge = distanceMeters !== null ? formatDistanceMeters(distanceMeters) : `Zona ${stop.zone}`;
         return `
           <button type="button" class="stop-mini-card ${stop.id === selectedStop.id ? 'is-selected' : ''}" data-select-stop="${escapeHtml(stop.id)}">
             <div>
-              <div class="stop-mini-name">${escapeHtml(stop.name)}</div>
+              <div class="stop-mini-name">
+                ${escapeHtml(stop.name)}
+                ${stop.code ? `<span class="stop-code-badge tabular">#${escapeHtml(stop.code)}</span>` : ''}
+              </div>
               <div class="stop-mini-lines">${tags}</div>
             </div>
-            <span class="tabular" style="font-size:0.75rem;color:var(--text-muted)">Zona ${escapeHtml(stop.zone)}</span>
+            <span class="tabular" style="font-size:0.75rem;color:var(--text-muted)">${escapeHtml(distBadge)}</span>
           </button>
         `;
       })
@@ -234,6 +564,7 @@ export class UIManager {
           <div>
             <h2 class="station-title">${escapeHtml(selectedStop.name)}</h2>
             <div class="station-meta">
+              ${selectedStop.code ? `<span class="stop-code-badge tabular">Parada #${escapeHtml(selectedStop.code)}</span>` : ''}
               <span>Zona ${escapeHtml(selectedStop.zone)}</span>
               <span>·</span>
               <span>${selectedStop.modes.map((m) => MODE_LABELS[m] || m).join(' · ')}</span>
@@ -255,9 +586,9 @@ export class UIManager {
         </div>
       </article>
 
-      <h3 class="section-mini-title">Estaciones y paradas (${filteredStops.length})</h3>
+      <h3 class="section-mini-title">${refCoords ? 'Paradas cercanas ordenadas por distancia' : 'Estaciones y paradas'} (${stopsWithDist.length})</h3>
       <div class="stops-mini-grid">
-        ${stopsListHtml || '<div class="bento-card">No se encontraron paradas para tu búsqueda.</div>'}
+        ${stopsListHtml || '<div class="bento-card">No se encontraron paradas para este modo.</div>'}
       </div>
     `;
   }

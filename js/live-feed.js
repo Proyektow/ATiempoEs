@@ -6,22 +6,37 @@
  */
 
 import { GTFS_RT_ENDPOINTS } from './data-spain.js';
+import { getMeta, setMeta } from './db.js';
 import {
   computePolylineMetrics,
   interpolateAlongPolyline,
   getHeadwaySeconds,
   getLineAnchorOffsetSec,
-  estimateOccupancy
+  estimateOccupancy,
+  haversineMeters
 } from './gtfs-engine.js';
+
+const LIVE_CACHE_TTL_MS = 30000;
+
+function formatUnitCode(line, dir, tripIndex) {
+  const num = String(((Math.abs(tripIndex) * 7 + (dir ? 31 : 13)) % 89) + 10);
+  if (line.mode === 'rail') return `UT-${line.code.replace(/[^A-Z0-9]/gi, '')}-${num}`;
+  if (line.mode === 'metro') return `CONV-${line.code}-${num}`;
+  const busNum = 4100 + ((Math.abs(tripIndex) * 19 + dir * 7) % 850);
+  return `BUS-${busNum}`;
+}
 
 export class LiveFeedEngine {
   constructor() {
     this.delaysByLine = new Map();
     this.gtfsRtVehicles = new Map();
     this.polylineCache = new Map();
+    const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
     this.status = {
-      mode: typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'interpolated',
+      mode: isOffline ? 'offline' : 'interpolated',
       provider: 'Motor Híbrido GTFS + Interpolador',
+      badgeLabel: isOffline ? 'Offline · Caché local' : 'En vivo · Horario + Alertas',
+      badgeTone: isOffline ? 'offline' : 'warn',
       lastSyncAt: Date.now(),
       rtConnected: false
     };
@@ -36,7 +51,7 @@ export class LiveFeedEngine {
   }
 
   /**
-   * Fusiona incidencias oficiales y reportes rápidos de viajeros (< 30 min para crowd, < 4h oficiales)
+   * Fusiona incidencias oficiales y reportes rápidos de viajeros (< 35 min para crowd, < 4h oficiales)
    * en el mapa de retrasos en vivo por línea.
    */
   updateLiveDelaysFromReports(city, reports = []) {
@@ -86,71 +101,99 @@ export class LiveFeedEngine {
   }
 
   /**
-   * Intento limpio de sincronización con feeds GTFS-Realtime (Renfe / NAP).
-   * Si no hay red o CORS bloquea el origen directo desde navegador, pasa a modo interpolado sin errores.
+   * Sincronización con feeds abiertos GTFS-RT / SIRI / OpenData con caché IndexedDB (TTL 30s).
+   * Si el navegador bloquea CORS o no hay red, activa el modo híbrido horario + alertas sin errores.
    */
   async syncLiveFeeds(city) {
     if (!city) return this.getFeedStatus();
     const endpoint = GTFS_RT_ENDPOINTS[city.id];
     const provider = endpoint ? endpoint.provider : 'NAP MITMA';
+    const cacheKey = `live_feed_cache:${city.id}`;
 
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       this.status = {
         mode: 'offline',
         provider: `${provider} (caché offline)`,
+        badgeLabel: 'Offline · Caché local',
+        badgeTone: 'offline',
         lastSyncAt: Date.now(),
         rtConnected: false
       };
       return this.getFeedStatus();
     }
 
-    if (!endpoint || typeof fetch !== 'function') {
+    // Check 30s IndexedDB TTL cache first
+    const cached = await getMeta(cacheKey).catch(() => null);
+    if (cached && cached.cachedAt && Date.now() - cached.cachedAt < LIVE_CACHE_TTL_MS) {
+      if (Array.isArray(cached.entities) && cached.entities.length > 0) {
+        this.ingestGtfsRtEntities(city, cached.entities);
+      }
       this.status = {
-        mode: 'interpolated',
-        provider,
-        lastSyncAt: Date.now(),
-        rtConnected: false
+        ...cached.status,
+        fromCache: true
       };
       return this.getFeedStatus();
     }
 
-    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = controller ? setTimeout(() => controller.abort(), 1800) : null;
+    const connectors =
+      endpoint && Array.isArray(endpoint.connectors) && endpoint.connectors.length
+        ? endpoint.connectors
+        : endpoint && endpoint.vehiclePositionsUrl
+          ? [{ id: 'primary', name: provider, url: endpoint.vehiclePositionsUrl }]
+          : [];
 
-    try {
-      const response = await fetch(endpoint.vehiclePositionsUrl, {
-        method: 'GET',
-        mode: 'cors',
-        cache: 'no-store',
-        signal: controller ? controller.signal : undefined
-      });
-
-      if (timer) clearTimeout(timer);
-
-      if (response && response.ok) {
-        const data = await response.json().catch(() => null);
-        if (data && Array.isArray(data.entity)) {
-          this.ingestGtfsRtEntities(city, data.entity);
-          this.status = {
-            mode: 'gtfs-rt',
-            provider,
-            lastSyncAt: Date.now(),
-            rtConnected: true
-          };
-          return this.getFeedStatus();
+    if (typeof fetch === 'function') {
+      for (const conn of connectors) {
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), 1600) : null;
+        try {
+          const response = await fetch(conn.url, {
+            method: 'GET',
+            mode: 'cors',
+            cache: 'no-store',
+            signal: controller ? controller.signal : undefined
+          });
+          if (timer) clearTimeout(timer);
+          if (response && response.ok) {
+            const data = await response.json().catch(() => null);
+            if (data && Array.isArray(data.entity) && data.entity.length > 0) {
+              this.ingestGtfsRtEntities(city, data.entity);
+              this.status = {
+                mode: 'gtfs-rt',
+                provider: conn.name || provider,
+                badgeLabel: 'En vivo · GPS',
+                badgeTone: 'ok',
+                lastSyncAt: Date.now(),
+                rtConnected: true
+              };
+              await setMeta(cacheKey, {
+                cachedAt: Date.now(),
+                status: this.status,
+                entities: data.entity.slice(0, 60)
+              }).catch(() => {});
+              return this.getFeedStatus();
+            }
+          }
+        } catch {
+          if (timer) clearTimeout(timer);
+          // Bloqueo CORS o timeout esperado en cliente estático: fallback silencioso
         }
       }
-    } catch {
-      if (timer) clearTimeout(timer);
-      // CORS o timeout esperado en cliente puro sin proxy: fallback transparente a interpolación GTFS
     }
 
     this.status = {
       mode: 'interpolated',
       provider,
+      badgeLabel: 'En vivo · Horario + Alertas',
+      badgeTone: 'warn',
       lastSyncAt: Date.now(),
       rtConnected: false
     };
+    await setMeta(cacheKey, {
+      cachedAt: Date.now(),
+      status: this.status,
+      entities: []
+    }).catch(() => {});
     return this.getFeedStatus();
   }
 
@@ -187,7 +230,7 @@ export class LiveFeedEngine {
   }
 
   /**
-   * Devuelve todos los vehículos activos en el instante `nowMs` con coordenadas exactas.
+   * Devuelve todos los vehículos activos en `nowMs` con telemetría completa de tramo y aproximación.
    */
   getVehicles(city, nowMs = Date.now(), modeFilter = 'all') {
     if (!city) return [];
@@ -234,23 +277,32 @@ export class LiveFeedEngine {
           const elapsed = nowSecExact - originSec;
           if (elapsed < 0 || elapsed > travelSec) continue;
 
-          // Subtle station dwell pause curve (trains slow slightly near stops)
           const rawFraction = elapsed / travelSec;
           const pos = interpolateAlongPolyline(metrics, rawFraction);
 
           const stopFloat = rawFraction * totalStops;
-          const nextStopIdx = Math.min(totalStops, Math.ceil(stopFloat));
+          const segmentIndex = Math.min(totalStops - 1, Math.max(0, Math.floor(stopFloat)));
+          const segmentProgress = Math.max(0, Math.min(1, stopFloat - segmentIndex));
+          const prevStopId = orderedStops[segmentIndex];
+          const nextStopIdx = Math.min(totalStops, segmentIndex + 1);
           const nextStopId = orderedStops[nextStopIdx];
+          const prevStop = city.stops.find((s) => s.id === prevStopId);
           const nextStop = city.stops.find((s) => s.id === nextStopId);
           const nextFraction = nextStopIdx / totalStops;
           const etaNextStopSec = Math.max(0, Math.round((nextFraction - rawFraction) * travelSec));
 
+          const distPrev = prevStop ? haversineMeters(pos.lat, pos.lng, prevStop.lat, prevStop.lng) : 9999;
+          const distNext = nextStop ? haversineMeters(pos.lat, pos.lng, nextStop.lat, nextStop.lng) : 9999;
+          const approachingStation = Math.min(distPrev, distNext) < 120;
+
           vehicles.push({
             id: `${line.id}-d${dir}-t${k}`,
+            unitCode: formatUnitCode(line, dir, k),
             lineId: line.id,
             code: line.code,
             name: line.name,
             tag: line.tag,
+            operator: line.operator,
             mode: line.mode,
             color: line.color,
             textColor: line.textColor || '#FFFFFF',
@@ -259,12 +311,18 @@ export class LiveFeedEngine {
             lat: pos.lat,
             lng: pos.lng,
             bearing: Math.round(pos.bearing),
-            speedKmh: live && live.stopped ? 0 : baseSpeed,
+            speedKmh: live && live.stopped ? 0 : approachingStation ? Math.max(12, Math.round(baseSpeed * 0.45)) : baseSpeed,
             delayMinutes: delayMin,
             stopped: Boolean(live && live.stopped),
             status,
+            segmentIndex,
+            segmentProgress,
+            prevStopId,
+            prevStopName: prevStop ? prevStop.name : '',
             nextStopId,
             nextStopName: nextStop ? nextStop.name : headsign,
+            distanceToNextStopMeters: Math.round(distNext),
+            approachingStation,
             etaNextStopSec,
             occupancy: estimateOccupancy(line, nowMs, delayMin, live),
             source: this.status.mode === 'gtfs-rt' ? 'gtfs-rt' : 'interpolated'

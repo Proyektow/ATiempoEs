@@ -288,18 +288,29 @@ button {
   align-items: center;
   gap: 5px;
   height: 30px;
-  padding: 0 9px;
+  padding: 0 10px;
   border-radius: 999px;
-  font-size: 0.73rem;
+  font-size: 0.72rem;
   font-weight: 700;
   border: 1px solid var(--border);
   background: var(--emerald-soft);
   color: var(--emerald-fg);
+  white-space: nowrap;
+}
+
+.status-pill.is-gps {
+  background: var(--emerald-soft);
+  color: var(--emerald-fg);
+}
+
+.status-pill.is-hybrid {
+  background: var(--amber-soft);
+  color: var(--amber-fg);
 }
 
 .status-pill.is-offline {
-  background: var(--amber-soft);
-  color: var(--amber-fg);
+  background: var(--orange-soft);
+  color: var(--orange-fg);
 }
 
 .status-dot {
@@ -581,55 +592,145 @@ button {
   transform: scale(0.93);
 }
 
-/* LEAFLET VEHICLE MARKERS */
+/* LEAFLET VEHICLE MARKERS (SVG DIRECCIONALES 60FPS) */
 .veh-marker-wrap {
   background: transparent;
   border: none;
 }
 
-.veh-pill {
+.veh-marker-root {
+  position: relative;
+  width: 74px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.veh-bearing-ring {
+  position: absolute;
+  inset: -4px 18px;
+  pointer-events: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  color: var(--line-color, #1B4332);
+}
+
+.veh-heading-svg {
+  width: 11px;
+  height: 11px;
+  margin-top: -5px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+}
+
+.veh-body-pill {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 22px;
+  height: 23px;
   padding: 0 7px;
   border-radius: 999px;
   background: var(--line-color, #1B4332);
   color: var(--line-fg, #FFFFFF);
   border: 2px solid #FFFFFF;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.34);
+  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.36);
   font-family: var(--font-mono);
   font-size: 10.5px;
   font-weight: 700;
   line-height: 1;
   white-space: nowrap;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.veh-marker-root.mode-rail .veh-body-pill,
+.veh-marker-root.mode-metro .veh-body-pill {
+  border-radius: 7px;
+  padding: 0 8px;
+}
+
+.veh-mode-svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  opacity: 0.96;
 }
 
 .veh-status-dot {
-  width: 6px;
-  height: 6px;
+  width: 5.5px;
+  height: 5.5px;
   border-radius: 50%;
   background: #34D399;
   flex-shrink: 0;
 }
 
-.veh-pill.status-minor .veh-status-dot {
+.veh-marker-root.status-minor .veh-status-dot {
   background: var(--amber);
 }
 
-.veh-pill.status-major {
+.veh-marker-root.status-major .veh-body-pill {
   border-color: var(--orange);
 }
 
-.veh-pill.status-major .veh-status-dot {
+.veh-marker-root.status-major .veh-status-dot {
   background: var(--orange);
 }
 
-.veh-arrow {
-  font-size: 8px;
-  display: inline-block;
-  line-height: 1;
-  opacity: 0.92;
+.veh-marker-root.is-approaching .veh-body-pill {
+  box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.35), 0 3px 10px rgba(0, 0, 0, 0.42);
+  animation: vehApproachPulse 1.6s ease-in-out infinite;
+}
+
+.veh-marker-root.is-selected .veh-body-pill {
+  transform: scale(1.12);
+  border-color: var(--amber);
+  box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.38), 0 4px 12px rgba(0, 0, 0, 0.48);
+}
+
+@keyframes vehApproachPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.25), 0 2px 7px rgba(0, 0, 0, 0.36);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(52, 211, 153, 0.45), 0 4px 11px rgba(0, 0, 0, 0.44);
+  }
+}
+
+.line-dir-arrow-wrap {
+  background: transparent;
+  border: none;
+}
+
+.line-dir-arrow {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  color: var(--line-color, #1B4332);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.32);
+}
+
+.line-dir-arrow svg {
+  width: 12px;
+  height: 12px;
+}
+
+.place-pin-wrap {
+  background: transparent;
+  border: none;
+}
+
+.place-pin-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--orange);
+  border: 3px solid #FFFFFF;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
 }
 
 .user-gps-marker {
@@ -651,8 +752,63 @@ button {
   background: rgba(2, 132, 199, 0.28);
 }
 
+/* TARJETA FLOTANTE VEHÍCULO EN VIVO */
+.vehicle-live-card {
+  position: absolute;
+  left: 10px;
+  right: 54px;
+  bottom: 18px;
+  z-index: 15;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 11px 12px;
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.veh-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.veh-card-title {
+  font-size: 0.85rem;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.veh-card-sub {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.veh-card-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.veh-card-metrics {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
 /* BENTO SHEET (MÓVIL ABAJO / DESKTOP IZQUIERDA) */
 .bento-sheet {
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
@@ -688,7 +844,7 @@ button {
 .sheet-search-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   padding: 2px 14px 10px;
   flex-shrink: 0;
 }
@@ -696,6 +852,7 @@ button {
 .search-field {
   position: relative;
   flex: 1;
+  min-width: 0;
 }
 
 .search-icon {
@@ -712,15 +869,58 @@ button {
 .search-input {
   width: 100%;
   height: 38px;
-  padding: 0 12px 0 34px;
+  padding: 0 32px 0 34px;
   border-radius: 12px;
   border: 1px solid var(--border);
   background: var(--surface);
-  font-size: 0.88rem;
+  font-size: 0.85rem;
   outline: none;
 }
 
 .search-input:focus {
+  border-color: var(--emerald-fg);
+}
+
+.search-clear-btn {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: none;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  font-size: 1rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-nearby-chip {
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.77rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.btn-nearby-chip svg {
+  width: 15px;
+  height: 15px;
+}
+
+.btn-nearby-chip.is-active {
+  background: var(--emerald-soft);
+  color: var(--emerald-fg);
   border-color: var(--emerald-fg);
 }
 
@@ -1692,11 +1892,19 @@ button {
   }
 
   .toast-container {
-    bottom: 20px;
+    top: calc(var(--header-h) + 12px);
+    bottom: auto;
   }
 
   .transit-map-canvas .leaflet-bottom {
     bottom: 4px;
+  }
+
+  .vehicle-live-card {
+    left: 16px;
+    right: auto;
+    bottom: 18px;
+    width: 390px;
   }
 }
 
@@ -1707,17 +1915,20 @@ button {
   }
 
   .header-brand-group {
-    gap: 6px;
+    gap: 5px;
+    flex: 1 1 auto;
   }
 
   .brand-title {
-    font-size: 0.88rem;
+    font-size: 0.84rem;
   }
 
   .city-picker-btn {
-    max-width: 128px;
+    max-width: 112px;
+    min-width: 68px;
+    flex-shrink: 1;
     padding: 0 8px;
-    font-size: 0.78rem;
+    font-size: 0.76rem;
   }
 
   .status-pill {
@@ -1729,8 +1940,16 @@ button {
   }
 
   .pro-header-btn {
-    padding: 0 8px;
-    font-size: 0.72rem;
+    padding: 0 7px;
+    font-size: 0.7rem;
+  }
+
+  .btn-nearby-chip span {
+    display: none;
+  }
+
+  .btn-nearby-chip {
+    padding: 0 10px;
   }
 
   .planner-pair-row {
@@ -1740,4 +1959,390 @@ button {
   .btn-swap {
     width: 100%;
   }
+}
+
+/* BUSCADOR UNIVERSAL INSTANTÁNEO (ESTILO GARRAIO) */
+.universal-search-panel {
+  margin: 0 14px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  max-height: 46dvh;
+  overflow-y: auto;
+  flex-shrink: 0;
+  z-index: 30;
+}
+
+.search-panel-inner {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.search-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.btn-link-quiet {
+  border: none;
+  background: transparent;
+  color: var(--emerald-fg);
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 2px 4px;
+}
+
+.recent-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.recent-chip {
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.search-cat-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.search-cat-title {
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.search-cat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.search-res-item {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 9px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  transition: border-color 0.14s ease;
+}
+
+.search-res-item:hover {
+  border-color: var(--emerald-fg);
+}
+
+.search-res-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.search-res-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  flex-wrap: wrap;
+}
+
+.search-res-sub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+  font-size: 0.73rem;
+  color: var(--text-muted);
+}
+
+.search-res-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.search-action-pill {
+  font-size: 0.71rem;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--emerald-soft);
+  color: var(--emerald-fg);
+  flex-shrink: 0;
+}
+
+.search-empty-row {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  padding: 4px 2px;
+}
+
+.stop-code-badge {
+  display: inline-block;
+  font-size: 0.69rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.line-badge-btn {
+  border: none;
+  transition: transform 0.12s ease;
+}
+
+.line-badge-btn:active {
+  transform: scale(0.95);
+}
+
+.mini-code-btn {
+  border: none;
+}
+
+/* TERMÓMETRO VERTICAL DE LÍNEA (ESTILO GARRAIO) */
+.thermometer-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.thermo-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.thermo-status-badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.thermo-status-badge.is-ok {
+  background: var(--emerald-soft);
+  color: var(--emerald-fg);
+}
+
+.thermo-status-badge.is-minor {
+  background: var(--amber-soft);
+  color: var(--amber-fg);
+}
+
+.thermo-status-badge.is-major {
+  background: var(--orange-soft);
+  color: var(--orange-fg);
+}
+
+.thermo-dir-switcher {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+}
+
+.thermo-dir-btn {
+  border: none;
+  background: transparent;
+  padding: 7px 8px;
+  border-radius: 9px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.thermo-dir-btn.is-active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+
+.thermo-timeline {
+  display: flex;
+  flex-direction: column;
+  padding-top: 4px;
+}
+
+.thermo-stop-row {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: 10px;
+  min-height: 58px;
+}
+
+.thermo-stop-row.is-last {
+  min-height: 36px;
+}
+
+.thermo-rail-col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.thermo-node {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 3.5px solid var(--line-color, #1B4332);
+  z-index: 2;
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+
+.thermo-node.is-hub {
+  width: 16px;
+  height: 16px;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.thermo-node.is-active {
+  background: var(--line-color, #1B4332);
+  transform: scale(1.15);
+}
+
+.thermo-rail-line {
+  position: relative;
+  width: 5px;
+  flex: 1 1 auto;
+  min-height: 36px;
+  background: var(--line-color, #1B4332);
+  border-radius: 999px;
+  margin: -1px 0;
+}
+
+.thermo-veh-marker {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 2px solid #FFFFFF;
+  background: var(--line-color, #1B4332);
+  color: #FFFFFF;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: var(--shadow-sm);
+}
+
+.thermo-veh-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #34D399;
+}
+
+.thermo-content-col {
+  padding-bottom: 12px;
+  min-width: 0;
+}
+
+.thermo-stop-trigger {
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: transparent;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.thermo-stop-name {
+  font-size: 0.88rem;
+  font-weight: 700;
+  margin-right: 5px;
+}
+
+.thermo-chevron {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.thermo-transfers {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.thermo-stop-detail {
+  margin-top: 8px;
+  padding: 9px 10px;
+  border-radius: 11px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.thermo-times-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.thermo-time-pill {
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--emerald-soft);
+  color: var(--emerald-fg);
+}
+
+.thermo-time-pill.status-minor {
+  background: var(--amber-soft);
+  color: var(--amber-fg);
+}
+
+.thermo-time-pill.status-major {
+  background: var(--orange-soft);
+  color: var(--orange-fg);
+}
+
+.thermo-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }

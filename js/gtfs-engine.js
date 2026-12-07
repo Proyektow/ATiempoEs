@@ -639,3 +639,259 @@ export function findNearestStops(city, lat, lng, limit = 6) {
     .sort((a, b) => a.distanceMeters - b.distanceMeters)
     .slice(0, limit);
 }
+
+export function formatDistanceMeters(meters) {
+  if (meters === null || meters === undefined || Number.isNaN(meters)) return '';
+  if (meters < 1000) return `${Math.round(meters)} m`;
+  return `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
+}
+
+export function normalizeSearchText(str) {
+  return String(str || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const _searchIndexCache = new WeakMap();
+
+function scoreNormalized(qNorm, qClean, tokens, tNorm) {
+  if (!qNorm || !tNorm) return 0;
+  if (tNorm === qNorm || tNorm === qClean) return 100;
+  if (tNorm.startsWith(qNorm) || tNorm.startsWith(qClean)) return 88;
+  if (tNorm.includes(qNorm) || tNorm.includes(qClean)) return 72;
+  if (tokens.length > 0 && tokens.every((tok) => tNorm.includes(tok))) return 60;
+  if (qClean.length >= 3) {
+    let qi = 0;
+    for (let ti = 0; ti < tNorm.length && qi < qClean.length; ti += 1) {
+      if (tNorm[ti] === qClean[qi]) qi += 1;
+    }
+    if (qi === qClean.length) return 38;
+  }
+  return 0;
+}
+
+export function fuzzyMatchScore(rawQuery, rawTarget) {
+  const qNorm = normalizeSearchText(rawQuery);
+  const tNorm = normalizeSearchText(rawTarget);
+  const qClean = qNorm.replace(/^(parada|estacion|linea|metro|bus|tren)\s+/g, '').trim() || qNorm;
+  return scoreNormalized(qNorm, qClean, qClean.split(' ').filter(Boolean), tNorm);
+}
+
+function getSearchIndex(networksMap) {
+  if (_searchIndexCache.has(networksMap)) return _searchIndexCache.get(networksMap);
+
+  const stops = [];
+  const lines = [];
+
+  for (const city of Object.values(networksMap)) {
+    const stopById = new Map(city.stops.map((s) => [s.id, s]));
+    const linesByStop = new Map();
+    for (const l of city.lines) {
+      for (const sid of l.stops) {
+        if (!linesByStop.has(sid)) linesByStop.set(sid, []);
+        linesByStop.get(sid).push(l);
+      }
+    }
+
+    for (const stop of city.stops) {
+      const stopLines = linesByStop.get(stop.id) || [];
+      const modeWords = stop.modes.join(' ');
+      const lineCodes = stopLines.map((l) => l.code).join(' ');
+      stops.push({
+        cityId: city.id,
+        cityName: city.name,
+        stop,
+        code: stop.code || stop.id,
+        lines: stopLines,
+        nameNorm: normalizeSearchText(stop.name),
+        codeNorm: normalizeSearchText(stop.code ? `parada ${stop.code}` : ''),
+        hayNorm: normalizeSearchText(`${stop.name} ${stop.code || ''} parada ${stop.code || ''} ${city.name} ${modeWords} ${lineCodes}`)
+      });
+    }
+
+    for (const line of city.lines) {
+      const firstStop = stopById.get(line.stops[0]);
+      const lastStop = stopById.get(line.stops[line.stops.length - 1]);
+      const modeSynonyms =
+        line.mode === 'rail'
+          ? 'cercanias tren rodalies euskotren ave'
+          : line.mode === 'metro'
+            ? 'metro tranvia'
+            : 'bus autobus urbano interurbano';
+      lines.push({
+        cityId: city.id,
+        cityName: city.name,
+        line,
+        originName: firstStop ? firstStop.name : '',
+        destName: lastStop ? lastStop.name : '',
+        codeNorm: normalizeSearchText(line.code),
+        hayNorm: normalizeSearchText(`${line.code} ${line.name} ${line.operator} ${line.tag} ${modeSynonyms} ${city.name}`)
+      });
+    }
+  }
+
+  const index = { stops, lines };
+  _searchIndexCache.set(networksMap, index);
+  return index;
+}
+
+/**
+ * Búsqueda universal difusa sin tildes (< 50ms) sobre paradas/códigos y líneas de España.
+ */
+export function searchUniversalLocal(networksMap = SPAIN_NETWORKS, activeCityId = 'madrid', query = '', refCoords = null) {
+  const qNorm = normalizeSearchText(query);
+  if (!qNorm) return { stops: [], lines: [] };
+
+  const qClean = qNorm.replace(/^(parada|estacion|linea|metro|bus|tren)\s+/g, '').trim() || qNorm;
+  const tokens = qClean.split(' ').filter(Boolean);
+  const index = getSearchIndex(networksMap);
+  const nowMs = Date.now();
+
+  const stopResults = [];
+  for (const item of index.stops) {
+    const isCurrentCity = item.cityId === activeCityId;
+    const cityBoost = isCurrentCity ? 18 : 0;
+    const nameScore = scoreNormalized(qNorm, qClean, tokens, item.nameNorm);
+    const codeScore = item.codeNorm ? scoreNormalized(qNorm, qClean, tokens, item.codeNorm) : 0;
+    const exactCodeScore = item.stop.code && qNorm.includes(item.stop.code) ? 98 : 0;
+    const hayScore = scoreNormalized(qNorm, qClean, tokens, item.hayNorm);
+    const bestScore = Math.max(nameScore, codeScore, exactCodeScore, Math.round(hayScore * 0.85));
+
+    if (bestScore > 0) {
+      const dist = refCoords
+        ? Math.round(haversineMeters(refCoords.lat, refCoords.lng, item.stop.lat, item.stop.lng))
+        : null;
+      stopResults.push({
+        type: 'stop',
+        score: bestScore + cityBoost,
+        cityId: item.cityId,
+        cityName: item.cityName,
+        isCurrentCity,
+        stop: item.stop,
+        code: item.code,
+        distanceMeters: dist,
+        lines: item.lines
+      });
+    }
+  }
+
+  const lineResults = [];
+  for (const item of index.lines) {
+    const isCurrentCity = item.cityId === activeCityId;
+    const cityBoost = isCurrentCity ? 18 : 0;
+    const codeScore = scoreNormalized(qNorm, qClean, tokens, item.codeNorm);
+    const fullScore = scoreNormalized(qNorm, qClean, tokens, item.hayNorm);
+    const bestScore = Math.max(codeScore >= 85 ? codeScore + 12 : codeScore, fullScore);
+
+    if (bestScore > 0) {
+      lineResults.push({
+        type: 'line',
+        score: bestScore + cityBoost,
+        cityId: item.cityId,
+        cityName: item.cityName,
+        isCurrentCity,
+        line: item.line,
+        originName: item.originName,
+        destName: item.destName,
+        headwayMin: Math.round(getHeadwaySeconds(item.line, nowMs) / 60)
+      });
+    }
+  }
+
+  stopResults.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    if (a.distanceMeters !== null && b.distanceMeters !== null) return a.distanceMeters - b.distanceMeters;
+    return a.stop.name.localeCompare(b.stop.name);
+  });
+
+  lineResults.sort((a, b) => b.score - a.score || a.line.code.localeCompare(b.line.code));
+
+  return {
+    stops: stopResults.slice(0, 8),
+    lines: lineResults.slice(0, 6)
+  };
+}
+
+/**
+ * Búsqueda de direcciones y puntos de interés en España mediante Nominatim OpenStreetMap.
+ */
+export async function searchNominatimSpain(query, externalSignal = null) {
+  const clean = String(query || '').trim();
+  if (clean.length < 3 || typeof fetch !== 'function') return [];
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return [];
+
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 2500) : null;
+  if (externalSignal && controller) {
+    externalSignal.addEventListener('abort', () => controller.abort(), { once: true });
+  }
+
+  const url =
+    `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=es&accept-language=es&limit=4&q=${encodeURIComponent(clean)}`;
+
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: controller ? controller.signal : undefined
+    });
+    if (timer) clearTimeout(timer);
+    if (!res.ok) return [];
+    const items = await res.json();
+    if (!Array.isArray(items)) return [];
+
+    return items.map((item, idx) => {
+      const parts = String(item.display_name || '').split(',').map((p) => p.trim());
+      return {
+        id: `poi-${item.place_id || idx}`,
+        name: parts[0] || clean,
+        subtitle: parts.slice(1, 4).join(', ') || 'España',
+        lat: Number(item.lat),
+        lng: Number(item.lon),
+        type: item.type || 'place'
+      };
+    });
+  } catch {
+    if (timer) clearTimeout(timer);
+    return [];
+  }
+}
+
+/**
+ * Devuelve información estructurada por sentido (Ida / Vuelta) para el Termómetro de Línea.
+ */
+export function getLineDirectionInfo(city, line, direction = 0, nowMs = Date.now()) {
+  if (!city || !line) return null;
+  const dir = direction === 1 ? 1 : 0;
+  const stopIds = dir === 0 ? [...line.stops] : [...line.stops].reverse();
+  const orderedStops = stopIds
+    .map((id) => city.stops.find((s) => s.id === id))
+    .filter(Boolean);
+
+  const originName = orderedStops[0] ? orderedStops[0].name : '';
+  const destName = orderedStops[orderedStops.length - 1] ? orderedStops[orderedStops.length - 1].name : '';
+
+  const dirObj0 = Array.isArray(line.directions) ? line.directions.find((d) => d.id === 0) : null;
+  const dirObj1 = Array.isArray(line.directions) ? line.directions.find((d) => d.id === 1) : null;
+  const firstRaw = city.stops.find((s) => s.id === line.stops[0]);
+  const lastRaw = city.stops.find((s) => s.id === line.stops[line.stops.length - 1]);
+
+  const label0 = dirObj0 ? dirObj0.label : `Sentido ${lastRaw ? lastRaw.name : 'Ida'}`;
+  const label1 = dirObj1 ? dirObj1.label : `Sentido ${firstRaw ? firstRaw.name : 'Vuelta'}`;
+
+  return {
+    direction: dir,
+    label: dir === 0 ? label0 : label1,
+    label0,
+    label1,
+    originName,
+    destName,
+    orderedStops,
+    headwayMin: Math.round(getHeadwaySeconds(line, nowMs) / 60)
+  };
+}
+

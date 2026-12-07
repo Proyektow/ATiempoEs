@@ -88,44 +88,71 @@ export const FARE_PROFILES = [
 
 export const GTFS_RT_ENDPOINTS = {
   madrid: {
-    provider: 'Renfe GTFS-RT + CRTM / EMT Madrid (NAP MITMA)',
+    provider: 'Renfe GTFS-RT + EMT Madrid OpenData (NAP)',
     vehiclePositionsUrl: 'https://gtfsrt.renfe.com/vehicle_positions.json',
-    alertsUrl: 'https://gtfsrt.renfe.com/alerts.json'
+    alertsUrl: 'https://gtfsrt.renfe.com/alerts.json',
+    connectors: [
+      { id: 'renfe-gtfsrt', name: 'Renfe GTFS-RT', url: 'https://gtfsrt.renfe.com/vehicle_positions.json', kind: 'gtfs-rt' },
+      { id: 'emt-madrid', name: 'EMT Madrid OpenData', url: 'https://openapi.emtmadrid.es/v2/transport/busemtmad/stops/1/arrives/', kind: 'opendata' }
+    ]
   },
   barcelona: {
-    provider: 'Rodalies / Renfe GTFS-RT + TMB iBus (NAP)',
+    provider: 'Rodalies GTFS-RT + TMB Barcelona OpenData',
     vehiclePositionsUrl: 'https://gtfsrt.renfe.com/vehicle_positions.json',
-    alertsUrl: 'https://gtfsrt.renfe.com/alerts.json'
+    alertsUrl: 'https://gtfsrt.renfe.com/alerts.json',
+    connectors: [
+      { id: 'rodalies-rt', name: 'Renfe/Rodalies GTFS-RT', url: 'https://gtfsrt.renfe.com/vehicle_positions.json', kind: 'gtfs-rt' },
+      { id: 'tmb-ibus', name: 'TMB Barcelona iBus', url: 'https://api.tmb.cat/v1/itransit/bus/lines', kind: 'opendata' }
+    ]
   },
   bilbao: {
-    provider: 'CTB Bizkaia / Euskotren / Renfe Bilbo (NAP)',
-    vehiclePositionsUrl: 'https://gtfsrt.renfe.com/vehicle_positions.json',
-    alertsUrl: 'https://gtfsrt.renfe.com/alerts.json'
+    provider: 'OpenData Euskadi / Moveuskadi SIRI + Renfe Bilbo',
+    vehiclePositionsUrl: 'https://opendata.euskadi.eus/transport/moveuskadi/gtfs-rt/vehicle_positions.json',
+    alertsUrl: 'https://gtfsrt.renfe.com/alerts.json',
+    connectors: [
+      { id: 'moveuskadi-rt', name: 'OpenData Euskadi / Moveuskadi', url: 'https://opendata.euskadi.eus/transport/moveuskadi/gtfs-rt/vehicle_positions.json', kind: 'gtfs-rt' },
+      { id: 'renfe-bilbo', name: 'Renfe Cercanías Bilbo', url: 'https://gtfsrt.renfe.com/vehicle_positions.json', kind: 'gtfs-rt' }
+    ]
   },
   valencia: {
     provider: 'ATMV / Metrovalencia / Renfe Valencia (NAP)',
     vehiclePositionsUrl: 'https://gtfsrt.renfe.com/vehicle_positions.json',
-    alertsUrl: 'https://gtfsrt.renfe.com/alerts.json'
+    alertsUrl: 'https://gtfsrt.renfe.com/alerts.json',
+    connectors: [
+      { id: 'renfe-vlc', name: 'Renfe GTFS-RT Valencia', url: 'https://gtfsrt.renfe.com/vehicle_positions.json', kind: 'gtfs-rt' }
+    ]
   },
   sevilla: {
     provider: 'CTAS / TUSSAM / Renfe Sevilla (NAP)',
     vehiclePositionsUrl: 'https://gtfsrt.renfe.com/vehicle_positions.json',
-    alertsUrl: 'https://gtfsrt.renfe.com/alerts.json'
+    alertsUrl: 'https://gtfsrt.renfe.com/alerts.json',
+    connectors: [
+      { id: 'renfe-svq', name: 'Renfe GTFS-RT Sevilla', url: 'https://gtfsrt.renfe.com/vehicle_positions.json', kind: 'gtfs-rt' }
+    ]
   },
   malaga: {
     provider: 'CTMAM / EMT Málaga / Renfe C1 (NAP)',
     vehiclePositionsUrl: 'https://gtfsrt.renfe.com/vehicle_positions.json',
-    alertsUrl: 'https://gtfsrt.renfe.com/alerts.json'
+    alertsUrl: 'https://gtfsrt.renfe.com/alerts.json',
+    connectors: [
+      { id: 'renfe-agp', name: 'Renfe GTFS-RT Málaga', url: 'https://gtfsrt.renfe.com/vehicle_positions.json', kind: 'gtfs-rt' }
+    ]
   },
   zaragoza: {
     provider: 'CTAZ / Tranvía ZGZ / Avanza (NAP)',
     vehiclePositionsUrl: 'https://gtfsrt.renfe.com/vehicle_positions.json',
-    alertsUrl: 'https://gtfsrt.renfe.com/alerts.json'
+    alertsUrl: 'https://gtfsrt.renfe.com/alerts.json',
+    connectors: [
+      { id: 'renfe-zaz', name: 'Renfe GTFS-RT Zaragoza', url: 'https://gtfsrt.renfe.com/vehicle_positions.json', kind: 'gtfs-rt' }
+    ]
   },
   asturias: {
     provider: 'CTA Asturias / Renfe Cercanías / TUA (NAP)',
     vehiclePositionsUrl: 'https://gtfsrt.renfe.com/vehicle_positions.json',
-    alertsUrl: 'https://gtfsrt.renfe.com/alerts.json'
+    alertsUrl: 'https://gtfsrt.renfe.com/alerts.json',
+    connectors: [
+      { id: 'renfe-ast', name: 'Renfe GTFS-RT Asturias', url: 'https://gtfsrt.renfe.com/vehicle_positions.json', kind: 'gtfs-rt' }
+    ]
   }
 };
 
@@ -144,6 +171,7 @@ export const SPAIN_NETWORKS = {
     stops: [
       {
         id: 'mad-atocha',
+        code: '1001',
         name: 'Atocha Cercanías',
         lat: 40.4065,
         lng: -3.6896,
@@ -154,6 +182,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'mad-sol',
+        code: '1002',
         name: 'Sol',
         lat: 40.4169,
         lng: -3.7035,
@@ -164,6 +193,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'mad-nmin',
+        code: '1003',
         name: 'Nuevos Ministerios',
         lat: 40.4463,
         lng: -3.6921,
@@ -174,6 +204,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'mad-chamartin',
+        code: '1004',
         name: 'Chamartín Clara Campoamor',
         lat: 40.4721,
         lng: -3.6824,
@@ -184,6 +215,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'mad-ppio',
+        code: '1005',
         name: 'Príncipe Pío',
         lat: 40.421,
         lng: -3.7204,
@@ -194,6 +226,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'mad-recoletos',
+        code: '1006',
         name: 'Recoletos',
         lat: 40.4224,
         lng: -3.6914,
@@ -204,6 +237,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'mad-t4',
+        code: '1007',
         name: 'Aeropuerto T4',
         lat: 40.4914,
         lng: -3.5936,
@@ -214,6 +248,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'mad-villaverde',
+        code: '1008',
         name: 'Villaverde Alto / Aranjuez',
         lat: 40.3419,
         lng: -3.7105,
@@ -224,6 +259,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'mad-pcastilla',
+        code: '1009',
         name: 'Plaza de Castilla',
         lat: 40.4669,
         lng: -3.6891,
@@ -234,6 +270,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'mad-ccaminos',
+        code: '1010',
         name: 'Cuatro Caminos',
         lat: 40.4468,
         lng: -3.7037,
@@ -244,6 +281,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'mad-pacifico',
+        code: '1011',
         name: 'Pacífico',
         lat: 40.4014,
         lng: -3.6752,
@@ -254,6 +292,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'mad-moncloa',
+        code: '1012',
         name: 'Moncloa',
         lat: 40.4347,
         lng: -3.7195,
@@ -264,6 +303,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'mad-malvaro',
+        code: '1013',
         name: 'Méndez Álvaro',
         lat: 40.3963,
         lng: -3.6774,
@@ -274,6 +314,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'mad-avamerca',
+        code: '1014',
         name: 'Avenida de América',
         lat: 40.4384,
         lng: -3.6766,
@@ -284,6 +325,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'mad-embajadores',
+        code: '1015',
         name: 'Embajadores',
         lat: 40.405,
         lng: -3.7027,
@@ -294,6 +336,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'mad-cibeles',
+        code: '1016',
         name: 'Plaza de Cibeles',
         lat: 40.4193,
         lng: -3.6931,
@@ -304,6 +347,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'mad-mvadillo',
+        code: '1017',
         name: 'Marqués de Vadillo',
         lat: 40.3982,
         lng: -3.7166,
@@ -314,6 +358,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'mad-ave-corredor',
+        code: '1099',
         name: 'Corredor AVE Zaragoza · Barcelona',
         lat: 40.3835,
         lng: -3.5952,
@@ -562,6 +607,7 @@ export const SPAIN_NETWORKS = {
     stops: [
       {
         id: 'bcn-sants',
+        code: '2001',
         name: 'Barcelona-Sants',
         lat: 41.379,
         lng: 2.1401,
@@ -572,6 +618,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'bcn-aeroport',
+        code: '2002',
         name: 'Aeroport T2',
         lat: 41.3042,
         lng: 2.0731,
@@ -582,6 +629,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'bcn-pgracia',
+        code: '2003',
         name: 'Passeig de Gràcia',
         lat: 41.3917,
         lng: 2.1651,
@@ -592,6 +640,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'bcn-clot',
+        code: '2004',
         name: 'El Clot-Aragó',
         lat: 41.409,
         lng: 2.1872,
@@ -602,6 +651,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'bcn-catalunya',
+        code: '2005',
         name: 'Plaça Catalunya',
         lat: 41.387,
         lng: 2.17,
@@ -612,6 +662,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'bcn-arctriomf',
+        code: '2006',
         name: 'Arc de Triomf',
         lat: 41.3913,
         lng: 2.1806,
@@ -622,6 +673,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'bcn-badalona',
+        code: '2007',
         name: 'Badalona',
         lat: 41.448,
         lng: 2.2484,
@@ -632,6 +684,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'bcn-espanya',
+        code: '2008',
         name: 'Plaça Espanya',
         lat: 41.375,
         lng: 2.1492,
@@ -642,6 +695,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'bcn-universitat',
+        code: '2009',
         name: 'Universitat',
         lat: 41.3855,
         lng: 2.1636,
@@ -652,6 +706,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'bcn-glories',
+        code: '2010',
         name: 'Glòries',
         lat: 41.4033,
         lng: 2.187,
@@ -662,6 +717,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'bcn-liceu',
+        code: '2011',
         name: 'Liceu',
         lat: 41.3812,
         lng: 2.1734,
@@ -672,6 +728,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'bcn-diagonal',
+        code: '2012',
         name: 'Diagonal',
         lat: 41.3958,
         lng: 2.1618,
@@ -682,6 +739,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'bcn-tetuan',
+        code: '2013',
         name: 'Tetuan',
         lat: 41.3948,
         lng: 2.1753,
@@ -692,6 +750,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'bcn-barceloneta',
+        code: '2014',
         name: 'Barceloneta · Passeig Joan de Borbó',
         lat: 41.3806,
         lng: 2.1856,
@@ -702,6 +761,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'bcn-ave-corredor',
+        code: '2099',
         name: 'Corredor AVE Camp de Tarragona · Madrid',
         lat: 41.348,
         lng: 2.049,
@@ -932,7 +992,7 @@ export const SPAIN_NETWORKS = {
   bilbao: {
     id: 'bilbao',
     name: 'Bilbao / Euskadi',
-    region: 'Bizkaia · CTB Barik',
+    region: 'Euskadi · Barik / Mugi / BAT',
     center: [43.268, -2.936],
     zoom: 12,
     fareMatrix: {
@@ -943,16 +1003,18 @@ export const SPAIN_NETWORKS = {
     stops: [
       {
         id: 'bio-abando',
+        code: '1042',
         name: 'Estación Abando Indalecio Prieto',
         lat: 43.2602,
         lng: -2.9277,
         modes: ['rail', 'metro', 'bus'],
         zone: '1',
         hub: true,
-        platforms: { C1: 'Vía 4', L1: 'Andén 1', L2: 'Andén 2', '77': 'Plaza Circular' }
+        platforms: { C1: 'Vía 4', L1: 'Andén 1', L2: 'Andén 2', TRB: 'Andén Tranvía', '77': 'Plaza Circular', '38': 'Hurtado Amézaga 2' }
       },
       {
         id: 'bio-zabalburu',
+        code: '3002',
         name: 'Zabalburu',
         lat: 43.2571,
         lng: -2.9333,
@@ -963,6 +1025,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'bio-olabeaga',
+        code: '3003',
         name: 'Olabeaga',
         lat: 43.2662,
         lng: -2.9562,
@@ -973,6 +1036,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'bio-barakaldo',
+        code: '3004',
         name: 'Barakaldo',
         lat: 43.2974,
         lng: -2.9873,
@@ -983,6 +1047,7 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'bio-santurtzi',
+        code: '3005',
         name: 'Santurtzi',
         lat: 43.3292,
         lng: -3.032,
@@ -993,26 +1058,29 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'bio-matiko',
+        code: '3006',
         name: 'Matiko',
         lat: 43.2683,
         lng: -2.9255,
         modes: ['rail'],
         zone: '1',
-        hub: false,
-        platforms: { E1: 'Andén 1' }
+        hub: true,
+        platforms: { E1: 'Andén 1', E3: 'Andén 2' }
       },
       {
         id: 'bio-cascoviejo',
+        code: '3007',
         name: 'Zazpikaleak / Casco Viejo',
         lat: 43.2598,
         lng: -2.9219,
         modes: ['rail', 'metro'],
         zone: '1',
         hub: true,
-        platforms: { E1: 'Vía Euskotren', L1: 'Andén 1', L2: 'Andén 2' }
+        platforms: { E1: 'Vía Euskotren', E3: 'Vía L3', L1: 'Andén 1', L2: 'Andén 2', TRB: 'Arriaga' }
       },
       {
         id: 'bio-bolueta',
+        code: '3008',
         name: 'Bolueta',
         lat: 43.2464,
         lng: -2.9056,
@@ -1023,16 +1091,18 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'bio-etxebarri',
-        name: 'Etxebarri',
+        code: '3009',
+        name: 'Etxebarri / Kukullaga',
         lat: 43.2443,
         lng: -2.8935,
         modes: ['rail', 'metro'],
         zone: '2',
         hub: true,
-        platforms: { E1: 'Vía 1', L1: 'Andén Único' }
+        platforms: { E1: 'Vía 1', E3: 'Vía 2', L1: 'Andén Único' }
       },
       {
         id: 'bio-durango',
+        code: '3010',
         name: 'Galdakao / Corredor Durango',
         lat: 43.2314,
         lng: -2.8435,
@@ -1043,36 +1113,40 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'bio-moyua',
+        code: '3011',
         name: 'Moyua',
         lat: 43.2627,
         lng: -2.9351,
         modes: ['metro', 'bus'],
         zone: '1',
         hub: true,
-        platforms: { L1: 'Andén 1', L2: 'Andén 2', A3247: 'Alameda Recalde 14' }
+        platforms: { L1: 'Andén 1', L2: 'Andén 2', A3247: 'Alameda Recalde 14', A3414: 'Gran Vía 42', '38': 'Elcano 16' }
       },
       {
         id: 'bio-indautxu',
+        code: '3012',
         name: 'Indautxu',
         lat: 43.2608,
         lng: -2.9412,
-        modes: ['metro'],
+        modes: ['metro', 'bus'],
         zone: '1',
-        hub: false,
-        platforms: { L1: 'Andén 1' }
+        hub: true,
+        platforms: { L1: 'Andén 1', '38': 'Urquijo 68' }
       },
       {
         id: 'bio-sanmames',
+        code: '3013',
         name: 'San Mamés Intermodal',
         lat: 43.2621,
         lng: -2.9486,
         modes: ['metro', 'bus'],
         zone: '1',
         hub: true,
-        platforms: { L1: 'Andén 1', L2: 'Andén 2', A3247: 'Intermodal Dársena 12' }
+        platforms: { L1: 'Andén 1', L2: 'Andén 2', TRB: 'Sabino Arana', A3247: 'Intermodal Dársena 12', A3414: 'Luis Briñas' }
       },
       {
         id: 'bio-deusto',
+        code: '3014',
         name: 'Deusto',
         lat: 43.2718,
         lng: -2.9495,
@@ -1083,16 +1157,18 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'bio-areeta',
+        code: '3015',
         name: 'Areeta',
         lat: 43.3257,
         lng: -3.0099,
-        modes: ['metro'],
+        modes: ['metro', 'bus'],
         zone: '2',
-        hub: false,
-        platforms: { L1: 'Andén 1' }
+        hub: true,
+        platforms: { L1: 'Andén 1', A3414: 'Las Arenas / Puente Bizkaia' }
       },
       {
         id: 'bio-loiu',
+        code: '3016',
         name: 'Aeropuerto de Bilbao (Loiu)',
         lat: 43.3011,
         lng: -2.9106,
@@ -1103,13 +1179,152 @@ export const SPAIN_NETWORKS = {
       },
       {
         id: 'bio-ayuntamiento',
+        code: '3017',
         name: 'Ayuntamiento / Udaletxea',
         lat: 43.2637,
         lng: -2.9234,
         modes: ['bus'],
         zone: '1',
+        hub: true,
+        platforms: { '77': 'Plaza Ernesto Erkoreka', '38': 'Sendeja 5' }
+      },
+      {
+        id: 'bio-atxuri',
+        code: '3018',
+        name: 'Atxuri',
+        lat: 43.2537,
+        lng: -2.9222,
+        modes: ['metro'],
+        zone: '1',
         hub: false,
-        platforms: { '77': 'Plaza Ernesto Erkoreka' }
+        platforms: { TRB: 'Cabecera Tranvía' }
+      },
+      {
+        id: 'bio-guggenheim',
+        code: '3019',
+        name: 'Guggenheim / Abandoibarra',
+        lat: 43.2676,
+        lng: -2.9345,
+        modes: ['metro'],
+        zone: '1',
+        hub: false,
+        platforms: { TRB: 'Andén Único' }
+      },
+      {
+        id: 'bio-lacasilla',
+        code: '3020',
+        name: 'La Casilla / Basurto',
+        lat: 43.2568,
+        lng: -2.9442,
+        modes: ['metro', 'bus'],
+        zone: '1',
+        hub: true,
+        platforms: { TRB: 'Cabecera La Casilla', '38': 'Autonomía 50' }
+      },
+      {
+        id: 'bio-txurdinaga',
+        code: '3021',
+        name: 'Txurdinaga',
+        lat: 43.2564,
+        lng: -2.9061,
+        modes: ['rail', 'bus'],
+        zone: '1',
+        hub: true,
+        platforms: { E3: 'Andén L3', '38': 'Av. Gabriel Aresti' }
+      },
+      {
+        id: 'bio-sondika',
+        code: '3022',
+        name: 'Sondika · Txorierri',
+        lat: 43.2977,
+        lng: -2.9224,
+        modes: ['rail'],
+        zone: '2',
+        hub: false,
+        platforms: { E3: 'Vía 1' }
+      },
+      {
+        id: 'bio-leioa-upv',
+        code: '3023',
+        name: 'Campus Leioa UPV/EHU',
+        lat: 43.3315,
+        lng: -2.9685,
+        modes: ['bus'],
+        zone: '2',
+        hub: false,
+        platforms: { A3414: 'Rectorado' }
+      },
+      {
+        id: 'vit-angulema',
+        code: '4001',
+        name: 'Vitoria · Angulema',
+        lat: 42.8439,
+        lng: -2.6689,
+        modes: ['metro'],
+        zone: 'Vitoria',
+        remoteZone: true,
+        hub: true,
+        platforms: { TGV: 'Cabecera Sur' }
+      },
+      {
+        id: 'vit-parlamento',
+        code: '4002',
+        name: 'Vitoria · Parlamento / Legebiltzarra',
+        lat: 42.8466,
+        lng: -2.6736,
+        modes: ['metro'],
+        zone: 'Vitoria',
+        remoteZone: true,
+        hub: false,
+        platforms: { TGV: 'Andén Centro' }
+      },
+      {
+        id: 'vit-lakua',
+        code: '4003',
+        name: 'Vitoria · Lakua / Ibaiondo',
+        lat: 42.8634,
+        lng: -2.6838,
+        modes: ['metro'],
+        zone: 'Vitoria',
+        remoteZone: true,
+        hub: false,
+        platforms: { TGV: 'Cabecera Norte' }
+      },
+      {
+        id: 'don-boulevard',
+        code: '5001',
+        name: 'Donostia · Boulevard',
+        lat: 43.322,
+        lng: -1.9842,
+        modes: ['bus'],
+        zone: 'Donostia',
+        remoteZone: true,
+        hub: true,
+        platforms: { D28: 'Poste Dbus 28' }
+      },
+      {
+        id: 'don-anoeta',
+        code: '5002',
+        name: 'Donostia · Anoeta / Amara',
+        lat: 43.3028,
+        lng: -1.9746,
+        modes: ['bus'],
+        zone: 'Donostia',
+        remoteZone: true,
+        hub: false,
+        platforms: { D28: 'Av. Madrid' }
+      },
+      {
+        id: 'don-hospitales',
+        code: '5003',
+        name: 'Donostia · Ospitaleak / Hospitales',
+        lat: 43.2923,
+        lng: -1.9701,
+        modes: ['bus'],
+        zone: 'Donostia',
+        remoteZone: true,
+        hub: false,
+        platforms: { D28: 'Cabecera Ospitaleak' }
       }
     ],
     lines: [
@@ -1125,6 +1340,10 @@ export const SPAIN_NETWORKS = {
         headwayPeakMin: 10,
         headwayOffPeakMin: 18,
         travelMinutes: 22,
+        directions: [
+          { id: 0, label: 'Sentido Santurtzi' },
+          { id: 1, label: 'Sentido Bilbao Abando' }
+        ],
         stops: ['bio-abando', 'bio-zabalburu', 'bio-olabeaga', 'bio-barakaldo', 'bio-santurtzi'],
         polyline: [
           [43.2602, -2.9277],
@@ -1146,6 +1365,10 @@ export const SPAIN_NETWORKS = {
         headwayPeakMin: 12,
         headwayOffPeakMin: 20,
         travelMinutes: 20,
+        directions: [
+          { id: 0, label: 'Sentido Durango' },
+          { id: 1, label: 'Sentido Matiko / Bilbao' }
+        ],
         stops: ['bio-matiko', 'bio-cascoviejo', 'bio-bolueta', 'bio-etxebarri', 'bio-durango'],
         polyline: [
           [43.2683, -2.9255],
@@ -1153,6 +1376,31 @@ export const SPAIN_NETWORKS = {
           [43.2464, -2.9056],
           [43.2443, -2.8935],
           [43.2314, -2.8435]
+        ]
+      },
+      {
+        id: 'bio-e3',
+        code: 'E3',
+        name: 'Kukullaga / Etxebarri — Txurdinaga — Casco Viejo — Matiko — Sondika',
+        mode: 'rail',
+        tag: 'Euskotren L3',
+        operator: 'Euskotren Txorierri',
+        color: '#0EA5E9',
+        textColor: '#FFFFFF',
+        headwayPeakMin: 7,
+        headwayOffPeakMin: 12,
+        travelMinutes: 16,
+        directions: [
+          { id: 0, label: 'Sentido Sondika / Lezama' },
+          { id: 1, label: 'Sentido Kukullaga / Etxebarri' }
+        ],
+        stops: ['bio-etxebarri', 'bio-txurdinaga', 'bio-cascoviejo', 'bio-matiko', 'bio-sondika'],
+        polyline: [
+          [43.2443, -2.8935],
+          [43.2564, -2.9061],
+          [43.2598, -2.9219],
+          [43.2683, -2.9255],
+          [43.2977, -2.9224]
         ]
       },
       {
@@ -1167,6 +1415,10 @@ export const SPAIN_NETWORKS = {
         headwayPeakMin: 4,
         headwayOffPeakMin: 7,
         travelMinutes: 23,
+        directions: [
+          { id: 0, label: 'Sentido Areeta / Plentzia' },
+          { id: 1, label: 'Sentido Etxebarri' }
+        ],
         stops: [
           'bio-etxebarri',
           'bio-bolueta',
@@ -1202,6 +1454,10 @@ export const SPAIN_NETWORKS = {
         headwayPeakMin: 5,
         headwayOffPeakMin: 8,
         travelMinutes: 19,
+        directions: [
+          { id: 0, label: 'Sentido Barakaldo / Kabiezes' },
+          { id: 1, label: 'Sentido Bolueta / Basauri' }
+        ],
         stops: ['bio-bolueta', 'bio-cascoviejo', 'bio-abando', 'bio-moyua', 'bio-sanmames', 'bio-barakaldo'],
         polyline: [
           [43.2464, -2.9056],
@@ -1210,6 +1466,32 @@ export const SPAIN_NETWORKS = {
           [43.2627, -2.9351],
           [43.2621, -2.9486],
           [43.2974, -2.9873]
+        ]
+      },
+      {
+        id: 'bio-trb',
+        code: 'TRB',
+        name: 'Tranvía Bilbao · Atxuri — Abando — Guggenheim — La Casilla',
+        mode: 'metro',
+        tag: 'Tranvía Bilbao',
+        operator: 'Euskotren Tranbia',
+        color: '#65A30D',
+        textColor: '#FFFFFF',
+        headwayPeakMin: 8,
+        headwayOffPeakMin: 12,
+        travelMinutes: 18,
+        directions: [
+          { id: 0, label: 'Sentido La Casilla' },
+          { id: 1, label: 'Sentido Atxuri / Bolueta' }
+        ],
+        stops: ['bio-atxuri', 'bio-cascoviejo', 'bio-abando', 'bio-guggenheim', 'bio-sanmames', 'bio-lacasilla'],
+        polyline: [
+          [43.2537, -2.9222],
+          [43.2598, -2.9219],
+          [43.2602, -2.9277],
+          [43.2676, -2.9345],
+          [43.2621, -2.9486],
+          [43.2568, -2.9442]
         ]
       },
       {
@@ -1224,12 +1506,41 @@ export const SPAIN_NETWORKS = {
         headwayPeakMin: 15,
         headwayOffPeakMin: 20,
         travelMinutes: 18,
+        directions: [
+          { id: 0, label: 'Sentido Aeropuerto Loiu' },
+          { id: 1, label: 'Sentido Bilbao Intermodal' }
+        ],
         stops: ['bio-sanmames', 'bio-moyua', 'bio-loiu'],
         polyline: [
           [43.2621, -2.9486],
           [43.2627, -2.9351],
           [43.278, -2.925],
           [43.3011, -2.9106]
+        ]
+      },
+      {
+        id: 'bio-a3414',
+        code: 'A3414',
+        name: 'Bilbao Intermodal — Moyua — Campus Leioa UPV — Areeta',
+        mode: 'bus',
+        tag: 'Bizkaibus UPV',
+        operator: 'Bizkaibus',
+        color: '#15803D',
+        textColor: '#FFFFFF',
+        headwayPeakMin: 12,
+        headwayOffPeakMin: 20,
+        travelMinutes: 22,
+        directions: [
+          { id: 0, label: 'Sentido Campus Leioa / Getxo' },
+          { id: 1, label: 'Sentido Bilbao Intermodal' }
+        ],
+        stops: ['bio-sanmames', 'bio-moyua', 'bio-leioa-upv', 'bio-areeta'],
+        polyline: [
+          [43.2621, -2.9486],
+          [43.2627, -2.9351],
+          [43.298, -2.952],
+          [43.3315, -2.9685],
+          [43.3257, -3.0099]
         ]
       },
       {
@@ -1244,12 +1555,90 @@ export const SPAIN_NETWORKS = {
         headwayPeakMin: 10,
         headwayOffPeakMin: 14,
         travelMinutes: 16,
+        directions: [
+          { id: 0, label: 'Sentido Deusto / Elorrieta' },
+          { id: 1, label: 'Sentido Zabalburu / Peñascal' }
+        ],
         stops: ['bio-zabalburu', 'bio-abando', 'bio-ayuntamiento', 'bio-deusto'],
         polyline: [
           [43.2571, -2.9333],
           [43.2602, -2.9277],
           [43.2637, -2.9234],
           [43.2718, -2.9495]
+        ]
+      },
+      {
+        id: 'bio-38',
+        code: '38',
+        name: 'Txurdinaga — Ayuntamiento — Abando — Indautxu — Basurto',
+        mode: 'bus',
+        tag: 'Bilbobus',
+        operator: 'Bilbobus',
+        color: '#B91C1C',
+        textColor: '#FFFFFF',
+        headwayPeakMin: 9,
+        headwayOffPeakMin: 13,
+        travelMinutes: 20,
+        directions: [
+          { id: 0, label: 'Sentido Basurto / Termibus' },
+          { id: 1, label: 'Sentido Otxarkoaga / Txurdinaga' }
+        ],
+        stops: ['bio-txurdinaga', 'bio-ayuntamiento', 'bio-abando', 'bio-moyua', 'bio-indautxu', 'bio-lacasilla'],
+        polyline: [
+          [43.2564, -2.9061],
+          [43.2637, -2.9234],
+          [43.2602, -2.9277],
+          [43.2627, -2.9351],
+          [43.2608, -2.9412],
+          [43.2568, -2.9442]
+        ]
+      },
+      {
+        id: 'vit-tgv',
+        code: 'TGV',
+        name: 'Tranvía Vitoria-Gasteiz · Angulema — Parlamento — Lakua',
+        mode: 'metro',
+        tag: 'Tranvía Vitoria',
+        operator: 'Euskotren Tranbia',
+        color: '#0D9488',
+        textColor: '#FFFFFF',
+        headwayPeakMin: 7,
+        headwayOffPeakMin: 12,
+        travelMinutes: 15,
+        remoteZone: true,
+        directions: [
+          { id: 0, label: 'Sentido Lakua / Ibaiondo' },
+          { id: 1, label: 'Sentido Angulema / Unibertsitatea' }
+        ],
+        stops: ['vit-angulema', 'vit-parlamento', 'vit-lakua'],
+        polyline: [
+          [42.8439, -2.6689],
+          [42.8466, -2.6736],
+          [42.8634, -2.6838]
+        ]
+      },
+      {
+        id: 'don-d28',
+        code: 'D28',
+        name: 'Dbus Donostia 28 · Boulevard — Amara — Ospitaleak',
+        mode: 'bus',
+        tag: 'Dbus Donostia',
+        operator: 'Dbus Donostia',
+        color: '#2563EB',
+        textColor: '#FFFFFF',
+        headwayPeakMin: 6,
+        headwayOffPeakMin: 10,
+        travelMinutes: 17,
+        remoteZone: true,
+        directions: [
+          { id: 0, label: 'Sentido Ospitaleak / Miramón' },
+          { id: 1, label: 'Sentido Boulevard' }
+        ],
+        stops: ['don-boulevard', 'don-anoeta', 'don-hospitales'],
+        polyline: [
+          [43.322, -1.9842],
+          [43.3028, -1.9746],
+          [43.2923, -1.9701]
         ]
       }
     ],
@@ -1313,15 +1702,15 @@ export const SPAIN_NETWORKS = {
       sencillo: { rail: 1.8, metro: 1.5, bus: 1.5, ld: 27.0 }
     },
     stops: [
-      { id: 'vlc-nord', name: 'València Nord', lat: 39.467, lng: -0.3774, modes: ['rail', 'bus'], zone: 'A', hub: true, platforms: { C1: 'Vía 3', C6: 'Vía 5', '19': 'Xàtiva 24' } },
-      { id: 'vlc-xativa', name: 'Xàtiva', lat: 39.4673, lng: -0.3763, modes: ['metro'], zone: 'A', hub: true, platforms: { L3: 'Andén 1', L5: 'Andén 2' } },
-      { id: 'vlc-colon', name: 'Colón', lat: 39.4701, lng: -0.3709, modes: ['metro', 'bus'], zone: 'A', hub: true, platforms: { L3: 'Andén 1', L5: 'Andén 2', '19': 'Porta de la Mar' } },
-      { id: 'vlc-alameda', name: 'Alameda', lat: 39.4738, lng: -0.3652, modes: ['metro'], zone: 'A', hub: true, platforms: { L3: 'Andén 1', L5: 'Andén 2' } },
-      { id: 'vlc-benimaclet', name: 'Benimaclet', lat: 39.4852, lng: -0.3598, modes: ['metro'], zone: 'A', hub: false, platforms: { L3: 'Andén 1' } },
-      { id: 'vlc-cabanyal', name: 'València Cabanyal', lat: 39.4697, lng: -0.3358, modes: ['rail', 'bus'], zone: 'A', hub: true, platforms: { C6: 'Vía 1', '19': 'Marítim' } },
-      { id: 'vlc-maritim', name: 'Marítim', lat: 39.4648, lng: -0.3396, modes: ['metro'], zone: 'A', hub: true, platforms: { L5: 'Andén 1' } },
-      { id: 'vlc-aeroport', name: 'Aeroport', lat: 39.4917, lng: -0.4744, modes: ['metro'], zone: 'B', hub: true, platforms: { L3: 'Andén 1', L5: 'Andén 2' } },
-      { id: 'vlc-alfafar', name: 'Alfafar - Benetússer', lat: 39.4232, lng: -0.3885, modes: ['rail'], zone: 'B', hub: false, platforms: { C1: 'Vía 1' } }
+      { id: 'vlc-nord', code: '4601', name: 'València Nord', lat: 39.467, lng: -0.3774, modes: ['rail', 'bus'], zone: 'A', hub: true, platforms: { C1: 'Vía 3', C6: 'Vía 5', '19': 'Xàtiva 24' } },
+      { id: 'vlc-xativa', code: '4602', name: 'Xàtiva', lat: 39.4673, lng: -0.3763, modes: ['metro'], zone: 'A', hub: true, platforms: { L3: 'Andén 1', L5: 'Andén 2' } },
+      { id: 'vlc-colon', code: '4603', name: 'Colón', lat: 39.4701, lng: -0.3709, modes: ['metro', 'bus'], zone: 'A', hub: true, platforms: { L3: 'Andén 1', L5: 'Andén 2', '19': 'Porta de la Mar' } },
+      { id: 'vlc-alameda', code: '4604', name: 'Alameda', lat: 39.4738, lng: -0.3652, modes: ['metro'], zone: 'A', hub: true, platforms: { L3: 'Andén 1', L5: 'Andén 2' } },
+      { id: 'vlc-benimaclet', code: '4605', name: 'Benimaclet', lat: 39.4852, lng: -0.3598, modes: ['metro'], zone: 'A', hub: false, platforms: { L3: 'Andén 1' } },
+      { id: 'vlc-cabanyal', code: '4606', name: 'València Cabanyal', lat: 39.4697, lng: -0.3358, modes: ['rail', 'bus'], zone: 'A', hub: true, platforms: { C6: 'Vía 1', '19': 'Marítim' } },
+      { id: 'vlc-maritim', code: '4607', name: 'Marítim', lat: 39.4648, lng: -0.3396, modes: ['metro'], zone: 'A', hub: true, platforms: { L5: 'Andén 1' } },
+      { id: 'vlc-aeroport', code: '4608', name: 'Aeroport', lat: 39.4917, lng: -0.4744, modes: ['metro'], zone: 'B', hub: true, platforms: { L3: 'Andén 1', L5: 'Andén 2' } },
+      { id: 'vlc-alfafar', code: '4609', name: 'Alfafar - Benetússer', lat: 39.4232, lng: -0.3885, modes: ['rail'], zone: 'B', hub: false, platforms: { C1: 'Vía 1' } }
     ],
     lines: [
       {
@@ -1421,14 +1810,14 @@ export const SPAIN_NETWORKS = {
       sencillo: { rail: 1.85, metro: 1.35, bus: 1.4, ld: 28.0 }
     },
     stops: [
-      { id: 'svq-santajusta', name: 'Sevilla-Santa Justa', lat: 37.392, lng: -5.9756, modes: ['rail', 'bus'], zone: 'A', hub: true, platforms: { C1: 'Vía 6', EA: 'Parada Terminal' } },
-      { id: 'svq-sanbernardo', name: 'San Bernardo', lat: 37.3792, lng: -5.9788, modes: ['rail', 'metro'], zone: 'A', hub: true, platforms: { C1: 'Vía 2', L1: 'Andén 1' } },
-      { id: 'svq-prado', name: 'Prado de San Sebastián', lat: 37.3806, lng: -5.9866, modes: ['metro', 'bus'], zone: 'A', hub: true, platforms: { L1: 'Andén 1', C3: 'Prado' } },
-      { id: 'svq-pjerez', name: 'Puerta de Jerez', lat: 37.3818, lng: -5.9942, modes: ['metro'], zone: 'A', hub: false, platforms: { L1: 'Andén 1' } },
-      { id: 'svq-nervion', name: 'Nervión', lat: 37.3834, lng: -5.9746, modes: ['metro'], zone: 'A', hub: false, platforms: { L1: 'Andén 2' } },
-      { id: 'svq-plazaarmas', name: 'Plaza de Armas', lat: 37.3917, lng: -6.0021, modes: ['bus'], zone: 'A', hub: true, platforms: { EA: 'Cabecera', C3: 'Torneo' } },
-      { id: 'svq-aeropuerto', name: 'Aeropuerto de Sevilla', lat: 37.419, lng: -5.899, modes: ['bus'], zone: 'B', hub: true, platforms: { EA: 'Llegadas' } },
-      { id: 'svq-doshermanas', name: 'Virgen del Rocío', lat: 37.3612, lng: -5.9752, modes: ['rail'], zone: 'A', hub: false, platforms: { C1: 'Vía 1' } }
+      { id: 'svq-santajusta', code: '4101', name: 'Sevilla-Santa Justa', lat: 37.392, lng: -5.9756, modes: ['rail', 'bus'], zone: 'A', hub: true, platforms: { C1: 'Vía 6', EA: 'Parada Terminal' } },
+      { id: 'svq-sanbernardo', code: '4102', name: 'San Bernardo', lat: 37.3792, lng: -5.9788, modes: ['rail', 'metro'], zone: 'A', hub: true, platforms: { C1: 'Vía 2', L1: 'Andén 1' } },
+      { id: 'svq-prado', code: '4103', name: 'Prado de San Sebastián', lat: 37.3806, lng: -5.9866, modes: ['metro', 'bus'], zone: 'A', hub: true, platforms: { L1: 'Andén 1', C3: 'Prado' } },
+      { id: 'svq-pjerez', code: '4104', name: 'Puerta de Jerez', lat: 37.3818, lng: -5.9942, modes: ['metro'], zone: 'A', hub: false, platforms: { L1: 'Andén 1' } },
+      { id: 'svq-nervion', code: '4105', name: 'Nervión', lat: 37.3834, lng: -5.9746, modes: ['metro'], zone: 'A', hub: false, platforms: { L1: 'Andén 2' } },
+      { id: 'svq-plazaarmas', code: '4106', name: 'Plaza de Armas', lat: 37.3917, lng: -6.0021, modes: ['bus'], zone: 'A', hub: true, platforms: { EA: 'Cabecera', C3: 'Torneo' } },
+      { id: 'svq-aeropuerto', code: '4107', name: 'Aeropuerto de Sevilla', lat: 37.419, lng: -5.899, modes: ['bus'], zone: 'B', hub: true, platforms: { EA: 'Llegadas' } },
+      { id: 'svq-doshermanas', code: '4108', name: 'Virgen del Rocío', lat: 37.3612, lng: -5.9752, modes: ['rail'], zone: 'A', hub: false, platforms: { C1: 'Vía 1' } }
     ],
     lines: [
       {
@@ -1513,12 +1902,12 @@ export const SPAIN_NETWORKS = {
       sencillo: { rail: 1.8, metro: 1.35, bus: 1.4, ld: 29.0 }
     },
     stops: [
-      { id: 'agp-centro', name: 'Málaga Centro-Alameda', lat: 36.7161, lng: -4.4252, modes: ['rail', 'bus'], zone: 'A', hub: true, platforms: { C1: 'Vía 1', A: 'Alameda Principal' } },
-      { id: 'agp-zambrano', name: 'María Zambrano / El Perchel', lat: 36.7116, lng: -4.4321, modes: ['rail', 'metro', 'bus'], zone: 'A', hub: true, platforms: { C1: 'Vía 3', L1: 'Andén 1', A: 'Explanada Estación' } },
-      { id: 'agp-atarazanas', name: 'Atarazanas', lat: 36.7176, lng: -4.4241, modes: ['metro'], zone: 'A', hub: false, platforms: { L1: 'Andén Único' } },
-      { id: 'agp-teatinos', name: 'Universidad · Teatinos', lat: 36.7163, lng: -4.4742, modes: ['metro'], zone: 'A', hub: false, platforms: { L1: 'Andén 1' } },
-      { id: 'agp-aeropuerto', name: 'Aeropuerto AGP', lat: 36.6749, lng: -4.4917, modes: ['rail', 'bus'], zone: 'B', hub: true, platforms: { C1: 'Vía 1', A: 'Terminal T3' } },
-      { id: 'agp-torremolinos', name: 'Torremolinos', lat: 36.6238, lng: -4.4995, modes: ['rail'], zone: 'B', hub: false, platforms: { C1: 'Vía 2' } }
+      { id: 'agp-centro', code: '2901', name: 'Málaga Centro-Alameda', lat: 36.7161, lng: -4.4252, modes: ['rail', 'bus'], zone: 'A', hub: true, platforms: { C1: 'Vía 1', A: 'Alameda Principal' } },
+      { id: 'agp-zambrano', code: '2902', name: 'María Zambrano / El Perchel', lat: 36.7116, lng: -4.4321, modes: ['rail', 'metro', 'bus'], zone: 'A', hub: true, platforms: { C1: 'Vía 3', L1: 'Andén 1', A: 'Explanada Estación' } },
+      { id: 'agp-atarazanas', code: '2903', name: 'Atarazanas', lat: 36.7176, lng: -4.4241, modes: ['metro'], zone: 'A', hub: false, platforms: { L1: 'Andén Único' } },
+      { id: 'agp-teatinos', code: '2904', name: 'Universidad · Teatinos', lat: 36.7163, lng: -4.4742, modes: ['metro'], zone: 'A', hub: false, platforms: { L1: 'Andén 1' } },
+      { id: 'agp-aeropuerto', code: '2905', name: 'Aeropuerto AGP', lat: 36.6749, lng: -4.4917, modes: ['rail', 'bus'], zone: 'B', hub: true, platforms: { C1: 'Vía 1', A: 'Terminal T3' } },
+      { id: 'agp-torremolinos', code: '2906', name: 'Torremolinos', lat: 36.6238, lng: -4.4995, modes: ['rail'], zone: 'B', hub: false, platforms: { C1: 'Vía 2' } }
     ],
     lines: [
       {
@@ -1588,13 +1977,13 @@ export const SPAIN_NETWORKS = {
       sencillo: { rail: 1.75, metro: 1.6, bus: 1.6, ld: 39.0 }
     },
     stops: [
-      { id: 'zaz-delicias', name: 'Zaragoza-Delicias', lat: 41.659, lng: -0.9114, modes: ['rail', 'bus'], zone: 'A', hub: true, platforms: { C1: 'Vía 1', AVE: 'Vía 4 · Alta Velocidad', '34': 'Llegadas' } },
-      { id: 'zaz-goya', name: 'Zaragoza-Goya', lat: 41.6443, lng: -0.8928, modes: ['rail', 'metro'], zone: 'A', hub: true, platforms: { C1: 'Vía 2', L1: 'Parada Gran Vía' } },
-      { id: 'zaz-miraflores', name: 'Miraflores', lat: 41.6371, lng: -0.8732, modes: ['rail'], zone: 'A', hub: false, platforms: { C1: 'Vía 1' } },
-      { id: 'zaz-sanfrancisco', name: 'Plaza San Francisco', lat: 41.6416, lng: -0.8965, modes: ['metro'], zone: 'A', hub: false, platforms: { L1: 'Andén Sur/Norte' } },
-      { id: 'zaz-plazaespana', name: 'Plaza España', lat: 41.6524, lng: -0.8809, modes: ['metro', 'bus'], zone: 'A', hub: true, platforms: { L1: 'Paseo Independencia', '34': 'Coso 56' } },
-      { id: 'zaz-grancasa', name: 'GranCasa / Actur', lat: 41.6673, lng: -0.8878, modes: ['metro'], zone: 'A', hub: false, platforms: { L1: 'María Zambrano' } },
-      { id: 'zaz-ave-corredor', name: 'Corredor AVE Madrid / Barcelona', lat: 41.653, lng: -0.955, modes: ['rail'], zone: 'LD', hub: false, platforms: { AVE: 'Línea Alta Velocidad' } }
+      { id: 'zaz-delicias', code: '5001', name: 'Zaragoza-Delicias', lat: 41.659, lng: -0.9114, modes: ['rail', 'bus'], zone: 'A', hub: true, platforms: { C1: 'Vía 1', AVE: 'Vía 4 · Alta Velocidad', '34': 'Llegadas' } },
+      { id: 'zaz-goya', code: '5002', name: 'Zaragoza-Goya', lat: 41.6443, lng: -0.8928, modes: ['rail', 'metro'], zone: 'A', hub: true, platforms: { C1: 'Vía 2', L1: 'Parada Gran Vía' } },
+      { id: 'zaz-miraflores', code: '5003', name: 'Miraflores', lat: 41.6371, lng: -0.8732, modes: ['rail'], zone: 'A', hub: false, platforms: { C1: 'Vía 1' } },
+      { id: 'zaz-sanfrancisco', code: '5004', name: 'Plaza San Francisco', lat: 41.6416, lng: -0.8965, modes: ['metro'], zone: 'A', hub: false, platforms: { L1: 'Andén Sur/Norte' } },
+      { id: 'zaz-plazaespana', code: '5005', name: 'Plaza España', lat: 41.6524, lng: -0.8809, modes: ['metro', 'bus'], zone: 'A', hub: true, platforms: { L1: 'Paseo Independencia', '34': 'Coso 56' } },
+      { id: 'zaz-grancasa', code: '5006', name: 'GranCasa / Actur', lat: 41.6673, lng: -0.8878, modes: ['metro'], zone: 'A', hub: false, platforms: { L1: 'María Zambrano' } },
+      { id: 'zaz-ave-corredor', code: '5099', name: 'Corredor AVE Madrid / Barcelona', lat: 41.653, lng: -0.955, modes: ['rail'], zone: 'LD', hub: false, platforms: { AVE: 'Línea Alta Velocidad' } }
     ],
     lines: [
       {
@@ -1680,12 +2069,12 @@ export const SPAIN_NETWORKS = {
       sencillo: { rail: 1.85, metro: 1.2, bus: 1.2, ld: 24.0 }
     },
     stops: [
-      { id: 'ast-oviedo', name: 'Oviedo / Uviéu', lat: 43.3666, lng: -5.8548, modes: ['rail', 'bus'], zone: 'A', hub: true, platforms: { C1: 'Vía 3', C3: 'Vía 5', L1: 'Uría Norte' } },
-      { id: 'ast-llamaquique', name: 'Llamaquique', lat: 43.3596, lng: -5.8558, modes: ['rail'], zone: 'A', hub: false, platforms: { C1: 'Vía 1' } },
-      { id: 'ast-lugones', name: 'Lugones', lat: 43.4021, lng: -5.8124, modes: ['rail'], zone: 'B', hub: false, platforms: { C1: 'Vía 1', C3: 'Vía 2' } },
-      { id: 'ast-gijon', name: 'Gijón Sanz Crespo', lat: 43.5396, lng: -5.6754, modes: ['rail', 'bus'], zone: 'C', hub: true, platforms: { C1: 'Vía 2', C4f: 'Vía Ancho Métrico', L1: 'Humedal' } },
-      { id: 'ast-aviles', name: 'Avilés', lat: 43.5579, lng: -5.9203, modes: ['rail'], zone: 'C', hub: true, platforms: { C3: 'Vía 1', C4f: 'Vía 3' } },
-      { id: 'ast-huca', name: 'HUCA · La Cadellada', lat: 43.3771, lng: -5.8336, modes: ['bus'], zone: 'A', hub: false, platforms: { L1: 'Hospital Central' } }
+      { id: 'ast-oviedo', code: '3301', name: 'Oviedo / Uviéu', lat: 43.3666, lng: -5.8548, modes: ['rail', 'bus'], zone: 'A', hub: true, platforms: { C1: 'Vía 3', C3: 'Vía 5', L1: 'Uría Norte' } },
+      { id: 'ast-llamaquique', code: '3302', name: 'Llamaquique', lat: 43.3596, lng: -5.8558, modes: ['rail'], zone: 'A', hub: false, platforms: { C1: 'Vía 1' } },
+      { id: 'ast-lugones', code: '3303', name: 'Lugones', lat: 43.4021, lng: -5.8124, modes: ['rail'], zone: 'B', hub: false, platforms: { C1: 'Vía 1', C3: 'Vía 2' } },
+      { id: 'ast-gijon', code: '3304', name: 'Gijón Sanz Crespo', lat: 43.5396, lng: -5.6754, modes: ['rail', 'bus'], zone: 'C', hub: true, platforms: { C1: 'Vía 2', C4f: 'Vía Ancho Métrico', L1: 'Humedal' } },
+      { id: 'ast-aviles', code: '3305', name: 'Avilés', lat: 43.5579, lng: -5.9203, modes: ['rail'], zone: 'C', hub: true, platforms: { C3: 'Vía 1', C4f: 'Vía 3' } },
+      { id: 'ast-huca', code: '3306', name: 'HUCA · La Cadellada', lat: 43.3771, lng: -5.8336, modes: ['bus'], zone: 'A', hub: false, platforms: { L1: 'Hospital Central' } }
     ],
     lines: [
       {

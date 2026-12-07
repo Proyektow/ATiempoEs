@@ -90,19 +90,30 @@
                   <path d="M21 21l-4.35-4.35" stroke-linecap="round"/>
                 </svg>
                 <input
-                  type="search"
+                  type="text"
+                  inputmode="search"
                   id="stop-search-input"
                   class="search-input"
-                  placeholder="Buscar estación, parada o línea..."
+                  placeholder="Buscar parada, código 1042, línea o calle..."
                   autocomplete="off"
                 >
+                <button type="button" id="btn-clear-search" class="search-clear-btn hidden" title="Limpiar búsqueda" aria-label="Limpiar búsqueda">&times;</button>
               </div>
+              <button type="button" id="btn-nearby-stops" class="btn-nearby-chip" title="Paradas cercanas por GPS" aria-label="Paradas cerca de mí">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3"/>
+                  <path d="M12 2v3m0 14v3M2 12h3m14 0h3" stroke-linecap="round"/>
+                </svg>
+                <span>Cerca</span>
+              </button>
               <button type="button" id="btn-open-alarm-quick" class="btn-subtle-icon" title="Alarma de bajada" aria-label="Configurar alarma de bajada">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                   <path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9m-4.27 13a2 2 0 01-3.46 0" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
               </button>
             </div>
+
+            <div id="universal-search-panel" class="universal-search-panel hidden" aria-label="Resultados de búsqueda universal"></div>
 
             <div class="sheet-scroll-body" id="map-sheet-body"></div>
           </aside>
@@ -123,6 +134,8 @@
                 <span id="live-vehicles-count">0 en ruta</span>
               </div>
             </div>
+
+            <div id="vehicle-live-card" class="vehicle-live-card hidden" aria-live="polite"></div>
 
             <div id="route-overlay-banner" class="route-overlay-banner hidden">
               <span id="route-overlay-label">Mostrando ruta multimodal en mapa</span>

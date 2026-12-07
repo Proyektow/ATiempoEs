@@ -1,5 +1,5 @@
-const SHELL_CACHE = 'atiempoes-shell-v3';
-const RUNTIME_CACHE = 'atiempoes-runtime-v1';
+const SHELL_CACHE = 'atiempoes-shell-v5';
+const RUNTIME_CACHE = 'atiempoes-runtime-v2';
 const TILES_CACHE = 'atiempoes-tiles-v1';
 const MAX_CACHED_TILES = 160;
 
@@ -76,6 +76,8 @@ function isRuntimeCdnOrFeed(url) {
     url.hostname.includes('cdn.jsdelivr.net') ||
     url.hostname.includes('fonts.googleapis.com') ||
     url.hostname.includes('fonts.gstatic.com') ||
+    url.hostname.includes('nominatim.openstreetmap.org') ||
+    url.hostname.includes('opendata.euskadi.eus') ||
     url.hostname.includes('renfe.com') ||
     url.hostname.includes('emtmadrid.es') ||
     url.hostname.includes('tmb.cat') ||
